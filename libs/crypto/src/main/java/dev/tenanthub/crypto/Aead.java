@@ -1,4 +1,4 @@
-package dev.tenanthub.auth.crypto;
+package dev.tenanthub.crypto;
 
 import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
@@ -26,7 +26,7 @@ public final class Aead {
 
   public static Aead fromBase64(String base64Key) {
     if (base64Key == null || base64Key.isBlank()) {
-      throw new IllegalStateException("TENANTHUB_KEK is not set");
+      throw new IllegalStateException("KEK is not set");
     }
     return new Aead(Base64.getDecoder().decode(base64Key));
   }

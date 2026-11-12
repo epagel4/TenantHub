@@ -8,14 +8,15 @@ Plataforma SaaS B2B multi-tenant de gestão de projetos. É um portfólio cujo f
 | `services/auth-server` | Spring Authorization Server: OAuth2/OIDC, JWT RS256 com JWKS rotativo, MFA, membros e API keys |
 | `services/core-service` | Resource server: projetos, tarefas, comentários e anexos, com RBAC + ABAC e isolamento por RLS |
 | `libs/policy` | Motor de políticas ABAC, sem dependências |
+| `libs/crypto` | AES-256-GCM (segredos TOTP, chaves de assinatura, segredos de webhook) |
 
-Documentação: [modelo de ameaças](docs/threat-model.md) · [fluxos OAuth2](docs/oauth-flows.md) · [ADRs](docs/adr/)
+Documentação: [modelo de ameaças](docs/threat-model.md) · [fluxos OAuth2](docs/oauth-flows.md) · [webhooks](docs/webhooks.md) · [LGPD](docs/lgpd.md) · [ADRs](docs/adr/)
 
 ## Como rodar
 
 ```bash
 docker compose up -d --build --wait
-infra/smoke-auth.sh && infra/smoke-core.sh && infra/smoke-gateway.sh
+infra/smoke-auth.sh && infra/smoke-core.sh && infra/smoke-gateway.sh && infra/smoke-governance.sh
 ./gradlew build   # testes (Testcontainers; Docker precisa estar rodando)
 ```
 
@@ -44,6 +45,12 @@ A tabela é **gerada a partir do código e validada por teste**: o `Authorizatio
 | `ATTACHMENT_READ` | `GET /api/tasks/{task}/attachments`<br>`GET /api/attachments/{attachment}/download` | ✅ | ✅ | ✅ | ✅ | ✅ | — |
 | `ATTACHMENT_CREATE` | `POST /api/tasks/{task}/attachments` | — | ✅ | ✅ | ✅ | — | ✅ |
 | `ATTACHMENT_DELETE` | `DELETE /api/attachments/{attachment}` | — | — | ✅ | ✅ | — | — |
+| `WEBHOOK_READ` | `GET /api/webhooks`<br>`GET /api/webhooks/{webhook}/deliveries` | — | — | ✅ | ✅ | — | — |
+| `WEBHOOK_MANAGE` | `POST /api/webhooks`<br>`DELETE /api/webhooks/{webhook}` | — | — | ✅ | ✅ | — | — |
+| `AUDIT_READ` | `GET /api/audit-events`<br>`GET /api/audit-events/verification` | — | — | ✅ | ✅ | — | — |
+| `PRIVACY_EXPORT` | `GET /api/privacy/me/export` | ✅ | ✅ | ✅ | ✅ | — | — |
+| `PRIVACY_ERASE` | `DELETE /api/privacy/members/{member}` | só o titular | só o titular | só o titular | ✅ | — | — |
+| `PRIVACY_ADMIN` | (atributo de política) | — | — | — | ✅ | — | — |
 <!-- authz-matrix:core:end -->
 
 ### auth-server (membros do tenant)

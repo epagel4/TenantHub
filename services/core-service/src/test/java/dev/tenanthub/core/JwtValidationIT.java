@@ -104,7 +104,7 @@ class JwtValidationIT extends IntegrationTest {
         .andExpect(jsonPath("$.tenantId").value(ACME.toString()))
         .andExpect(jsonPath("$.subject").value("user-1"))
         .andExpect(jsonPath("$.kind").value("USER"))
-        .andExpect(jsonPath("$.permissions.length()").value(4));
+        .andExpect(jsonPath("$.permissions.length()").value(6));
   }
 
   @Test

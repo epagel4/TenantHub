@@ -58,7 +58,20 @@ public final class ApiCatalog {
               ATTACHMENT_CREATE,
               "{\"filename\":\"a.pdf\",\"contentType\":\"application/pdf\",\"size\":10}"),
           new Endpoint("GET", "/api/attachments/{attachment}/download", ATTACHMENT_READ, null),
-          new Endpoint("DELETE", "/api/attachments/{attachment}", ATTACHMENT_DELETE, null));
+          new Endpoint("DELETE", "/api/attachments/{attachment}", ATTACHMENT_DELETE, null),
+          new Endpoint(
+              "POST",
+              "/api/webhooks",
+              WEBHOOK_MANAGE,
+              "{\"url\":\"https://hooks.example.test/hook\",\"events\":[\"task.created\"]}"),
+          new Endpoint("GET", "/api/webhooks", WEBHOOK_READ, null),
+          new Endpoint("GET", "/api/webhooks/{webhook}/deliveries", WEBHOOK_READ, null),
+          new Endpoint("DELETE", "/api/webhooks/{webhook}", WEBHOOK_MANAGE, null),
+          new Endpoint("GET", "/api/audit-events", AUDIT_READ, null),
+          new Endpoint("GET", "/api/audit-events/verification", AUDIT_READ, null),
+          new Endpoint("GET", "/api/privacy/me/export", PRIVACY_EXPORT, null),
+          // {member}: o titular (identidade global), não um recurso do tenant
+          new Endpoint("DELETE", "/api/privacy/members/{member}", PRIVACY_ERASE, null));
 
   private ApiCatalog() {}
 }

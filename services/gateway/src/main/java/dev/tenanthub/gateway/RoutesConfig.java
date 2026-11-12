@@ -26,7 +26,9 @@ class RoutesConfig {
                         "/api/members/**",
                         "/api/me/mfa/**",
                         "/api/api-keys",
-                        "/api/api-keys/**")
+                        "/api/api-keys/**",
+                        "/api/account",
+                        "/api/account/**")
                     .filters(f -> f.setRequestSize(max))
                     .uri(p.authUri()))
         .route(

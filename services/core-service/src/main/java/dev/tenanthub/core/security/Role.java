@@ -11,7 +11,9 @@ import java.util.Set;
  * aqui, num único lugar revisável (ver {@code RolePermissionsTest}).
  */
 public enum Role {
-  VIEWER(EnumSet.of(PROJECT_READ, TASK_READ, COMMENT_READ, ATTACHMENT_READ)),
+  VIEWER(
+      EnumSet.of(
+          PROJECT_READ, TASK_READ, COMMENT_READ, ATTACHMENT_READ, PRIVACY_EXPORT, PRIVACY_ERASE)),
   MEMBER(
       VIEWER,
       EnumSet.of(
@@ -23,8 +25,16 @@ public enum Role {
           ATTACHMENT_CREATE)),
   ADMIN(
       MEMBER,
-      EnumSet.of(PROJECT_CREATE, PROJECT_UPDATE, TASK_DELETE, ATTACHMENT_DELETE, COMMENT_MODERATE)),
-  OWNER(ADMIN, EnumSet.of(PROJECT_DELETE));
+      EnumSet.of(
+          PROJECT_CREATE,
+          PROJECT_UPDATE,
+          TASK_DELETE,
+          ATTACHMENT_DELETE,
+          COMMENT_MODERATE,
+          WEBHOOK_READ,
+          WEBHOOK_MANAGE,
+          AUDIT_READ)),
+  OWNER(ADMIN, EnumSet.of(PROJECT_DELETE, PRIVACY_ADMIN));
 
   private final Set<Action> actions;
 

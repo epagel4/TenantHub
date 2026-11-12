@@ -2,11 +2,13 @@ package dev.tenanthub.core.project;
 
 import dev.tenanthub.core.security.TenantPrincipal;
 import dev.tenanthub.core.web.NotFoundException;
+import dev.tenanthub.core.webhook.WebhookPublisher;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -54,10 +56,12 @@ class ProjectController {
 
   private final ProjectRepository projects;
   private final Clock clock;
+  private final WebhookPublisher webhooks;
 
-  ProjectController(ProjectRepository projects, Clock clock) {
+  ProjectController(ProjectRepository projects, Clock clock, WebhookPublisher webhooks) {
     this.projects = projects;
     this.clock = clock;
+    this.webhooks = webhooks;
   }
 
   @GetMapping
@@ -76,12 +80,16 @@ class ProjectController {
   }
 
   @PostMapping
+  @Transactional
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAuthority('PROJECT_CREATE')")
   ProjectView create(
       @AuthenticationPrincipal TenantPrincipal p, @Valid @RequestBody ProjectInput in) {
-    return ProjectView.of(
-        projects.save(new Project(in.name(), in.description(), p.subject(), clock.instant())));
+    Project project =
+        projects.save(new Project(in.name(), in.description(), p.subject(), clock.instant()));
+    webhooks.publish(
+        "project.created", Map.of("projectId", project.getId(), "name", project.getName()));
+    return ProjectView.of(project);
   }
 
   @PutMapping("/{id}")

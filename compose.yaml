@@ -85,6 +85,8 @@ services:
       S3_PUBLIC_ENDPOINT: http://localhost:8333
       S3_ACCESS_KEY: tenanthub-dev
       S3_SECRET_KEY: tenanthub-dev-secret-only-for-local
+      # KEK do core (segredos de webhook), separada da do auth-server
+      CORE_KEK: ${CORE_KEK:-Y29yZS1kZXYtb25seS1rZWstY2hhbmdlLW1lLTMyYiE=}
       # iss é o endereço público; as chaves vêm pela rede interna
       ISSUER: http://localhost:9000
       JWK_SET_URI: http://auth-server:9000/oauth2/jwks

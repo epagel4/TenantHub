@@ -1,4 +1,4 @@
-package dev.tenanthub.auth.crypto;
+package dev.tenanthub.crypto;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

@@ -37,6 +37,12 @@ class RolePermissionsTest {
           ATTACHMENT_READ   | x      | x      | x     | x     | x    | -
           ATTACHMENT_CREATE | -      | x      | x     | x     | -    | x
           ATTACHMENT_DELETE | -      | -      | x     | x     | -    | -
+          WEBHOOK_READ      | -      | -      | x     | x     | -    | -
+          WEBHOOK_MANAGE    | -      | -      | x     | x     | -    | -
+          AUDIT_READ        | -      | -      | x     | x     | -    | -
+          PRIVACY_EXPORT    | x      | x      | x     | x     | -    | -
+          PRIVACY_ERASE     | x      | x      | x     | x     | -    | -
+          PRIVACY_ADMIN     | -      | -      | -     | x     | -    | -
           """)
   void grants(
       Action action,
@@ -86,7 +92,14 @@ class RolePermissionsTest {
     }
     for (ClientScope s : ClientScope.values()) {
       Set<Action> a = s.actions();
-      assertThat(a).noneMatch(x -> x.name().endsWith("_DELETE") || x == Action.COMMENT_MODERATE);
+      assertThat(a)
+          .noneMatch(
+              x ->
+                  x.name().endsWith("_DELETE")
+                      || x == Action.COMMENT_MODERATE
+                      || x.name().startsWith("PRIVACY")
+                      || x.name().startsWith("WEBHOOK")
+                      || x == Action.AUDIT_READ);
     }
   }
 }

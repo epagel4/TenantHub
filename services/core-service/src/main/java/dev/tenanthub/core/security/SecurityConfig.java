@@ -1,6 +1,9 @@
 package dev.tenanthub.core.security;
 
+import dev.tenanthub.core.audit.AuditFilter;
+import dev.tenanthub.core.audit.AuditLog;
 import dev.tenanthub.core.tenancy.TenantContextFilter;
+import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.context.annotation.Bean;
@@ -34,7 +37,7 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
   @Bean
-  SecurityFilterChain api(HttpSecurity http) throws Exception {
+  SecurityFilterChain api(HttpSecurity http, AuditLog audit, Clock clock) throws Exception {
     http.authorizeHttpRequests(
             a ->
                 a.requestMatchers("/actuator/health/**", "/error")
@@ -48,7 +51,8 @@ public class SecurityConfig {
         // API só com bearer token, sem cookie: não há sessão para CSRF explorar.
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .csrf(AbstractHttpConfigurer::disable)
-        .addFilterAfter(new TenantContextFilter(), BearerTokenAuthenticationFilter.class);
+        .addFilterAfter(new TenantContextFilter(), BearerTokenAuthenticationFilter.class)
+        .addFilterAfter(new AuditFilter(audit, clock), TenantContextFilter.class);
     return http.build();
   }
 

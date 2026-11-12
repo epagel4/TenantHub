@@ -7,11 +7,13 @@ import dev.tenanthub.core.security.TenantPrincipal;
 import dev.tenanthub.core.task.Task;
 import dev.tenanthub.core.task.TaskRepository;
 import dev.tenanthub.core.web.NotFoundException;
+import dev.tenanthub.core.webhook.WebhookPublisher;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -56,14 +58,17 @@ class CommentController {
   private final Clock clock;
   private final ApplicationEventPublisher events;
   private final AccessPolicies policies;
+  private final WebhookPublisher webhooks;
 
   CommentController(
       CommentRepository comments,
       TaskRepository tasks,
       Clock clock,
       ApplicationEventPublisher events,
-      AccessPolicies policies) {
+      AccessPolicies policies,
+      WebhookPublisher webhooks) {
     this.policies = policies;
+    this.webhooks = webhooks;
     this.comments = comments;
     this.tasks = tasks;
     this.clock = clock;
@@ -93,6 +98,17 @@ class CommentController {
     Comment comment = comments.save(new Comment(taskId, p.subject(), in.body(), clock.instant()));
     events.publishEvent(
         new ActivityEvent(p.tenantId(), task.getProjectId(), comment.getCreatedAt()));
+    webhooks.publish(
+        "comment.created",
+        Map.of(
+            "commentId",
+            comment.getId(),
+            "taskId",
+            taskId,
+            "authorId",
+            comment.getAuthorId(),
+            "body",
+            comment.getBody()));
     return CommentView.of(comment);
   }
 

@@ -6,8 +6,10 @@ import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -21,13 +23,17 @@ import org.testcontainers.lifecycle.Startables;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(TestDns.class)
+// o despachante só roda no WebhookIT, que sobrescreve isto e ganha contexto próprio
+@TestPropertySource(properties = "tenanthub.webhooks.dispatch-enabled=false")
 public abstract class IntegrationTest {
 
   static final String APP_DB_PASSWORD = "app-test-password";
   static final String S3_KEY = "tenanthub-test";
   static final String S3_SECRET = "tenanthub-test-secret";
 
-  static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
+  protected static final PostgreSQLContainer<?> POSTGRES =
+      new PostgreSQLContainer<>("postgres:17-alpine");
 
   @SuppressWarnings("resource")
   static final GenericContainer<?> S3 =
@@ -66,6 +72,7 @@ public abstract class IntegrationTest {
     r.add("tenanthub.storage.secret-key", () -> S3_SECRET);
     r.add("tenanthub.issuer", () -> TestTokens.ISSUER);
     r.add("tenanthub.jwk-set-uri", () -> TestTokens.JWKS_URI);
+    r.add("tenanthub.kek", () -> "Y29yZS10ZXN0LWtlay0zMi1ieXRlcy1leGFjdGx5ISE=");
   }
 
   @Autowired protected MockMvc mvc;

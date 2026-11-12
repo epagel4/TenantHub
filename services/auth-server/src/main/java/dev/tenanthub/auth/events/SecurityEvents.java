@@ -18,7 +18,9 @@ public class SecurityEvents {
     MFA_ENABLED,
     MFA_DISABLED,
     RECOVERY_CODE_USED,
-    TOKEN_REUSE_DETECTED
+    TOKEN_REUSE_DETECTED,
+    DATA_EXPORTED,
+    ACCOUNT_ERASED
   }
 
   private final JdbcClient jdbc;

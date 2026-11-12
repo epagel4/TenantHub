@@ -1,7 +1,7 @@
 package dev.tenanthub.auth.mfa;
 
-import dev.tenanthub.auth.crypto.Aead;
 import dev.tenanthub.auth.events.SecurityEvents;
+import dev.tenanthub.crypto.Aead;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

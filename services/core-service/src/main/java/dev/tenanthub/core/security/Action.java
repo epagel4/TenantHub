@@ -23,5 +23,14 @@ public enum Action {
   COMMENT_MODERATE,
   ATTACHMENT_READ,
   ATTACHMENT_CREATE,
-  ATTACHMENT_DELETE
+  ATTACHMENT_DELETE,
+  WEBHOOK_READ,
+  WEBHOOK_MANAGE,
+  AUDIT_READ,
+  /** O próprio titular exporta seus dados (LGPD art. 18, V). */
+  PRIVACY_EXPORT,
+  /** Restrita por ABAC: o próprio titular, ou quem tem PRIVACY_ADMIN. */
+  PRIVACY_ERASE,
+  /** Não protege endpoint: OWNER atende pedidos de titulares do tenant. */
+  PRIVACY_ADMIN
 }

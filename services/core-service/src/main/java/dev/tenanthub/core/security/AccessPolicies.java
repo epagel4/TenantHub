@@ -3,7 +3,10 @@ package dev.tenanthub.core.security;
 import static dev.tenanthub.core.security.Action.COMMENT_DELETE;
 import static dev.tenanthub.core.security.Action.COMMENT_MODERATE;
 import static dev.tenanthub.core.security.Action.COMMENT_UPDATE;
+import static dev.tenanthub.core.security.Action.PRIVACY_ADMIN;
+import static dev.tenanthub.core.security.Action.PRIVACY_ERASE;
 
+import dev.tenanthub.core.audit.AuditDetail;
 import dev.tenanthub.policy.Decision;
 import dev.tenanthub.policy.Policy;
 import dev.tenanthub.policy.PolicyEngine;
@@ -48,7 +51,13 @@ public class AccessPolicies {
               new Policy<>(
                   "moderação",
                   COMMENT_DELETE,
-                  a -> a.subject().actions().contains(COMMENT_MODERATE))));
+                  a -> a.subject().actions().contains(COMMENT_MODERATE)),
+              // LGPD: "ownerId" é o titular alvo do pedido
+              new Policy<>("só o titular", PRIVACY_ERASE, ResourceAccess::byOwner),
+              new Policy<>(
+                  "OWNER (atende titulares)",
+                  PRIVACY_ERASE,
+                  a -> a.subject().actions().contains(PRIVACY_ADMIN))));
 
   private final Clock clock;
 
@@ -67,6 +76,7 @@ public class AccessPolicies {
             action,
             new ResourceAccess(p, ownerId, createdAt, clock.instant()));
     if (!d.permitted()) {
+      AuditDetail.set(d.reason());
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, d.reason());
     }
   }

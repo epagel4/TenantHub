@@ -4,12 +4,14 @@ import dev.tenanthub.core.activity.ActivityEvent;
 import dev.tenanthub.core.project.ProjectRepository;
 import dev.tenanthub.core.security.TenantPrincipal;
 import dev.tenanthub.core.web.NotFoundException;
+import dev.tenanthub.core.webhook.WebhookPublisher;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -63,12 +65,15 @@ class TaskController {
   private final ProjectRepository projects;
   private final Clock clock;
   private final ApplicationEventPublisher events;
+  private final WebhookPublisher webhooks;
 
   TaskController(
       TaskRepository tasks,
       ProjectRepository projects,
       Clock clock,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      WebhookPublisher webhooks) {
+    this.webhooks = webhooks;
     this.tasks = tasks;
     this.projects = projects;
     this.clock = clock;
@@ -98,6 +103,9 @@ class TaskController {
     Task task =
         tasks.save(new Task(projectId, in.title(), in.description(), p.subject(), clock.instant()));
     events.publishEvent(new ActivityEvent(p.tenantId(), projectId, task.getCreatedAt()));
+    webhooks.publish(
+        "task.created",
+        Map.of("taskId", task.getId(), "projectId", projectId, "title", task.getTitle()));
     return TaskView.of(task);
   }
 

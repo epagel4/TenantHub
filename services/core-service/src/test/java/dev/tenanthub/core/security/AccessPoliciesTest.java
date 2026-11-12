@@ -45,6 +45,11 @@ class AccessPoliciesTest {
           MEMBER      | COMMENT_READ   | other  | P30D       | PERMIT
           MEMBER      | TASK_UPDATE    | other  | P30D       | PERMIT
           VIEWER      | TASK_UPDATE    | self   | PT1M       | DENY
+          VIEWER      | PRIVACY_ERASE  | self   | PT1M       | PERMIT
+          MEMBER      | PRIVACY_ERASE  | other  | PT1M       | DENY
+          ADMIN       | PRIVACY_ERASE  | other  | PT1M       | DENY
+          OWNER       | PRIVACY_ERASE  | other  | P30D       | PERMIT
+          CLIENT      | PRIVACY_ERASE  | self   | PT1M       | DENY
           """)
   void decides(String who, Action action, String author, Duration age, String expected) {
     Set<Action> actions =

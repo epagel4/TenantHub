@@ -67,6 +67,7 @@ class AuthorizationMatrixDocTest {
     if (permitted == 4) return "✅";
     if (permitted == 0) return "—";
     if (permitted == 1 && scenarios.get("me/1h")) return "autor, < 24 h";
+    if (permitted == 2 && scenarios.get("me/1h") && scenarios.get("me/25h")) return "só o titular";
     return fail("célula sem descrição para %s × %s: %s", c.title(), action, scenarios);
   }
 

@@ -38,6 +38,19 @@ tenanthub:
   jwk-set-uri: ${JWK_SET_URI:http://localhost:9000/oauth2/jwks}
   audience: tenanthub-api
   max-body-bytes: 65536
+  # 32 bytes em Base64; sem padrão de propósito (cifra os segredos de webhook)
+  kek: ${CORE_KEK}
+  webhooks:
+    # http:// e endereços privados só com opt-in explícito (dev/teste); produção: https e IP público
+    allow-http: false
+    allowed-private-addresses: ${WEBHOOK_ALLOWED_PRIVATE:}
+    dispatch-enabled: true
+    poll-interval: PT2S
+    retry-base: PT10S
+    max-attempts: 8
+    disable-after-failed-deliveries: 3
+    connect-timeout: PT3S
+    response-timeout: PT5S
   storage:
     endpoint: ${S3_ENDPOINT:http://localhost:8333}
     # Endereço que o browser usa nas URLs pré-assinadas (no compose difere do interno).

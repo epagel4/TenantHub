@@ -37,6 +37,8 @@ class GatewayIT extends GatewayIntegrationTest {
     assertThat(get("/api/members").get("service").asText()).isEqualTo("auth");
     assertThat(get("/api/api-keys").get("service").asText()).isEqualTo("auth");
     assertThat(get("/api/me/mfa/enrollment").get("service").asText()).isEqualTo("auth");
+    assertThat(get("/api/account/export").get("service").asText()).isEqualTo("auth");
+    assertThat(get("/api/privacy/me/export").get("service").asText()).isEqualTo("core");
   }
 
   @Test

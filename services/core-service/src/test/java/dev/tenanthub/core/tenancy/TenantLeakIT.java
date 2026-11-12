@@ -57,6 +57,7 @@ class TenantLeakIT extends IntegrationTest {
   @Autowired TaskRepository tasks;
   @Autowired CommentRepository comments;
   @Autowired AttachmentRepository attachments;
+  @Autowired dev.tenanthub.core.webhook.WebhookEndpointRepository webhooks;
 
   record Attacker(Supplier<String> token, Set<Action> allowed) {}
 
@@ -100,7 +101,11 @@ class TenantLeakIT extends IntegrationTest {
     String body = response.getContentAsString().replace(uri, "");
 
     boolean permitted = endpoint.action() == null || attacker.allowed().contains(endpoint.action());
-    if (endpoint.path().contains("{")) {
+    if (endpoint.path().contains("{member}")) {
+      // titular é identidade global, não recurso do tenant: a operação roda só no tenant do
+      // atacante
+      assertThat(status).as("status").isEqualTo(permitted ? 200 : 403);
+    } else if (endpoint.path().contains("{")) {
       assertThat(status).as("status").isEqualTo(permitted ? 404 : 403);
     } else {
       assertThat(status)
@@ -148,6 +153,7 @@ class TenantLeakIT extends IntegrationTest {
               .get()
               .satisfies(c -> assertThat(c.getBody()).isEqualTo(v.marker()));
           assertThat(attachments.findById(v.attachment())).isPresent();
+          assertThat(webhooks.findById(v.webhook())).isPresent();
           assertThat(
                   comments.findByTaskId(
                       v.task(), org.springframework.data.domain.Pageable.unpaged()))

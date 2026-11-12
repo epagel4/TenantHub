@@ -1,6 +1,7 @@
 plugins { id("tenanthub.spring-boot-conventions") }
 
 dependencies {
+    implementation(project(":libs:crypto"))
     implementation(project(":libs:policy"))
     implementation("org.springframework.boot:spring-boot-starter-oauth2-authorization-server")
     implementation("org.springframework.boot:spring-boot-starter-web")

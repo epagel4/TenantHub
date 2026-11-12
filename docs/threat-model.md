@@ -20,7 +20,7 @@ Este documento é a fonte de verdade dos controles. `docs/security.md` (Fase 10)
 | # | Premissa |
 |---|---|
 | P1 | Todo tráfego externo usa TLS. No `docker compose` local é HTTP; isso é aceito só no ambiente de dev (ver R-RES-01). |
-| P2 | Só o **gateway** e o **auth-server** ficam expostos fora da rede do compose. core-service, Postgres, Redis e MinIO ficam apenas na rede interna. |
+| P2 | Só o **gateway**, o **auth-server** e o endpoint S3 (acessível só com URL pré-assinada) ficam expostos fora da rede do compose. core-service, Postgres e Redis ficam apenas na rede interna. |
 | P3 | Um usuário pode pertencer a vários tenants, mas cada access token vale para **um** tenant (claim `tid`). |
 | P4 | Segredos (chave de assinatura, chave de cifra do TOTP, senhas de banco) vêm de variáveis/arquivos montados, nunca do repositório. |
 | P5 | O tempo de referência para regras de negócio (ABAC 24h, expirações) é o relógio do servidor, nunca um valor enviado pelo cliente. |
@@ -48,7 +48,7 @@ flowchart LR
     PGA[("Postgres<br/>authdb")]
     PGC[("Postgres<br/>coredb + RLS")]
     REDIS[("Redis<br/>buckets, sessões,<br/>cache de API key")]
-    S3[("MinIO<br/>anexos")]
+    S3[("S3 (SeaweedFS)<br/>anexos")]
     OTEL["OTel Collector"]
   end
 
@@ -78,7 +78,7 @@ flowchart LR
 | TB3 | gateway → core-service | requisição já filtrada | core **não** confia no gateway: revalida o JWT (defesa em profundidade) |
 | TB4 | core-service → Postgres | queries com contexto de tenant | RLS é a última barreira contra vazamento entre tenants |
 | TB5 | core-service → Internet (webhooks) | requisições de saída para URL escolhida pelo cliente | vetor de SSRF |
-| TB6 | browser → MinIO | arquivos | bytes de terceiros entram sem passar pela aplicação |
+| TB6 | browser → object storage S3 | arquivos | bytes de terceiros entram sem passar pela aplicação |
 | TB7 | Fronteira entre tenants (lógica) | — | atravessa todas as zonas; é o risco nº 1 do produto |
 
 ---
@@ -87,7 +87,7 @@ flowchart LR
 
 | ID | Ativo | Classificação | Onde vive |
 |---|---|---|---|
-| A1 | Dados de projeto/tarefa/comentário/anexo de cada tenant | Confidencial (dados de cliente) | coredb, MinIO |
+| A1 | Dados de projeto/tarefa/comentário/anexo de cada tenant | Confidencial (dados de cliente) | coredb, object storage S3 |
 | A2 | Credenciais de usuário (hash de senha, segredo TOTP, códigos de recuperação) | Restrito | authdb |
 | A3 | Chave privada de assinatura de JWT | Restrito (comprometimento = comprometimento total) | authdb, tabela `signing_keys`, cifrada com AES-256-GCM sob a KEK `TENANTHUB_KEK` |
 | A4 | Refresh tokens, códigos de autorização | Restrito | authdb (em claro no `JdbcOAuth2AuthorizationService` até a Fase 6, que passa a guardar só hash) |
@@ -138,7 +138,7 @@ Legenda da coluna **Fase**: número da fase que entrega a mitigação. **Prova**
 | T-02 | SQL injection | CORE, AS | Alta | Somente queries parametrizadas (JPA/JDBC); FindSecBugs no CI | 3, 9 | SAST sem achados `SQL_INJECTION` |
 | T-03 | Adulteração ou remoção de registros de auditoria (inclusive por insider com SQL) | A7 | Alta | Role da aplicação só com `INSERT`/`SELECT` na tabela; trigger que rejeita `UPDATE`/`DELETE`; **encadeamento de hash** (cada linha guarda `hash(linha anterior ‖ conteúdo)`) e endpoint de verificação de integridade | 8 | teste: `UPDATE` via role da app falha; alterar uma linha com superuser quebra a verificação da cadeia |
 | T-04 | Alteração de claims do token | GW, CORE | Alta | Coberto por S-03 (assinatura verificada em ambos) | 3 | — |
-| T-05 | Upload malicioso: tipo falso, arquivo enorme, sobrescrever objeto de outro tenant | TB6 | Média | URL presigned de PUT com `Content-Length` máximo e `Content-Type` fixados na assinatura; chave do objeto gerada pelo servidor (`<tenant>/<uuid>`); bucket privado; download com `Content-Disposition: attachment` e `X-Content-Type-Options: nosniff` | 4 | teste: presign de anexo de outro tenant → 404 |
+| T-05 | Upload malicioso: tipo falso, arquivo enorme, sobrescrever objeto de outro tenant | TB6 | Média | URL pré-assinada de PUT com `Content-Length` e `Content-Type` dentro da assinatura; tipos em allowlist e no máximo 25 MB; chave do objeto gerada pelo servidor (`<tenant>/<uuid>`); bucket privado; download com `Content-Disposition: attachment` | 4 | `AttachmentStorageIT`: tipo ou tamanho diferente do assinado → 403 do storage; acesso sem assinatura → 403; `TenantLeakIT`: presign de anexo de outro tenant → 404 |
 | T-06 | Corpo de webhook alterado em trânsito | TB5 | Média | HMAC cobre o corpo; somente `https://` para destinos (exceto perfil de dev) | 8 | — |
 | T-07 | Contornar rate limit manipulando `X-Forwarded-For` | GW | Média | Chave do bucket para chamadas autenticadas = tenant (do token ou da API key), nunca IP; para anônimas, IP vindo só de proxy confiável configurado | 7 | teste: variar `X-Forwarded-For` não renova o bucket |
 
@@ -156,7 +156,7 @@ Legenda da coluna **Fase**: número da fase que entrega a mitigação. **Prova**
 | ID | Ameaça | Elemento | Sev. | Mitigação | Fase | Prova |
 |---|---|---|---|---|---|---|
 | **I-01** | **Usuário do tenant A lê/altera dados do tenant B** (IDOR entre tenants, filtro esquecido numa query nova, join que escapa do filtro) | CORE, TB7 | **Alta** | Três camadas: (1) tenant vem só do `tid` do JWT; (2) filtro Hibernate `tenant_id = :tid` ativado em toda sessão; (3) **RLS no Postgres** com `FORCE ROW LEVEL SECURITY` lendo `current_setting('app.tenant_id')`. Recurso de outro tenant responde **404** (não 403) | 4 | **suíte de vazamento**: para cada endpoint, token do tenant A tenta IDs do tenant B → nunca 2xx, nunca dado de B no corpo; teste que desliga o filtro Hibernate e prova que o RLS sozinho barra |
-| I-02 | Contexto de tenant vaza entre requisições (ThreadLocal não limpo em thread de pool, `@Async`, consumidores, conexões reaproveitadas) | CORE | Alta | Contexto limpo em `finally`; `TaskDecorator` que copia e limpa o contexto em `@Async`; consumidores definem o tenant a partir da mensagem; `SET LOCAL` (escopo de transação) em vez de `SET` (escopo de conexão); sem tenant definido o RLS não retorna nada | 4 | teste concorrente alternando tenants no mesmo pool; teste de `@Async` e de consumidor |
+| I-02 | Contexto de tenant vaza entre requisições (ThreadLocal não limpo em thread de pool, `@Async`, consumidores, conexões reaproveitadas) | CORE | Alta | Contexto limpo em `finally`; `TaskDecorator` que copia e limpa o contexto em `@Async`; consumidores definem o tenant a partir da mensagem; `app.tenant_id` gravado em todo checkout do pool e zerado na devolução, nunca herdado (ver ADR-0002); sem tenant definido o RLS não retorna nada | 4 | teste concorrente alternando tenants no mesmo pool; teste de `@Async` e de consumidor |
 | I-03 | Bypass de RLS porque a aplicação conecta como dono da tabela, superuser ou role com `BYPASSRLS` | TB4 | Alta | Dois roles: `tenanthub_migrator` (dono, usado só pelo Flyway) e `tenanthub_app` (sem `BYPASSRLS`, sem ownership); `FORCE ROW LEVEL SECURITY` mesmo assim | 4 | teste que verifica `rolbypassrls = false` e que query sem `app.tenant_id` retorna 0 linhas |
 | I-04 | Enumeração de recursos e tenants | CORE | Média | IDs UUID (não sequenciais); 404 uniforme para "não existe" e "é de outro tenant" | 3, 4 | coberto pela suíte de vazamento |
 | I-05 | Stack traces, versões e detalhes internos em erros | todos | Média | `ProblemDetail` (RFC 9457) genérico; sem `server.error.include-stacktrace`; header `Server` removido | 3 | teste de erro 500 sem stack trace no corpo; ZAP |
@@ -211,7 +211,7 @@ Legenda da coluna **Fase**: número da fase que entrega a mitigação. **Prova**
 | R-RES-02 | Chave de assinatura cifrada no banco sob uma KEK de variável de ambiente, não em HSM/KMS | sem nuvem no escopo; trocar a KEK por envelope encryption num KMS muda só a classe `Aead`. |
 | R-RES-03 | Access token JWT não pode ser revogado antes de expirar | TTL curto (5 min); revogação de família corta o refresh. Introspecção a cada request foi descartada por custo. |
 | R-RES-04 | DBA com superuser consegue apagar a tabela de auditoria inteira | a cadeia de hash detecta alteração, não impede destruição; exportação externa (WORM) ficaria para produção. |
-| R-RES-05 | Arquivos enviados não passam por antivírus | fora do foco; o download como `attachment` com `nosniff` reduz o impacto. |
+| R-RES-05 | Arquivos enviados não passam por antivírus, e o storage não envia `X-Content-Type-Options` | fora do foco; o download forçado como `attachment` e a allowlist de tipos reduzem o impacto. |
 | R-RES-07 | Mudança ou remoção de papel leva até 5 min para valer em tokens já emitidos | o papel viaja no access token (TTL de 5 min). O refresh já confere o pertencimento de novo; consultar o auth-server a cada request foi descartado pelo acoplamento. |
 | R-RES-06 | Sem recuperação de senha self-service | fora do escopo (Q7); reset é feito pelo OWNER/ADMIN e auditado. |
 

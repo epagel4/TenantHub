@@ -1,5 +1,6 @@
 package dev.tenanthub.core.security;
 
+import dev.tenanthub.core.tenancy.TenantContextFilter;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.context.annotation.Bean;
@@ -18,6 +19,7 @@ import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
@@ -45,7 +47,8 @@ public class SecurityConfig {
             rs -> rs.jwt(j -> j.jwtAuthenticationConverter(new TenantJwtConverter())))
         // API só com bearer token, sem cookie: não há sessão para CSRF explorar.
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .csrf(AbstractHttpConfigurer::disable);
+        .csrf(AbstractHttpConfigurer::disable)
+        .addFilterAfter(new TenantContextFilter(), BearerTokenAuthenticationFilter.class);
     return http.build();
   }
 

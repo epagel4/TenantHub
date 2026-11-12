@@ -11,10 +11,16 @@ import java.util.Set;
  * apagam dados (E-03).
  */
 public enum ClientScope {
-  READ("projects:read", EnumSet.of(PROJECT_READ, TASK_READ, COMMENT_READ)),
+  READ("projects:read", EnumSet.of(PROJECT_READ, TASK_READ, COMMENT_READ, ATTACHMENT_READ)),
   WRITE(
       "projects:write",
-      EnumSet.of(PROJECT_CREATE, PROJECT_UPDATE, TASK_CREATE, TASK_UPDATE, COMMENT_CREATE));
+      EnumSet.of(
+          PROJECT_CREATE,
+          PROJECT_UPDATE,
+          TASK_CREATE,
+          TASK_UPDATE,
+          COMMENT_CREATE,
+          ATTACHMENT_CREATE));
 
   private final String value;
   private final Set<Action> actions;

@@ -6,8 +6,8 @@ COPY . .
 RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
     ./gradlew :services:core-service:bootJar --no-daemon -q \
  && java -Djarmode=tools -jar services/core-service/build/libs/core-service.jar extract --layers --launcher --destination /app
-# JRE mínima: só os módulos que Spring Boot, Nimbus e o driver do Postgres usam
-RUN jlink --add-modules java.base,java.desktop,java.instrument,java.logging,java.management,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.security.sasl,java.sql,java.transaction.xa,java.xml,jdk.crypto.ec,jdk.management,jdk.naming.dns,jdk.unsupported,jdk.zipfs \
+# JRE mínima: só os módulos que Spring Boot, Nimbus, o driver do Postgres e o AWS SDK (jdk.net) usam
+RUN jlink --add-modules java.base,java.desktop,java.instrument,java.logging,java.management,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.security.sasl,java.sql,java.transaction.xa,java.xml,jdk.crypto.ec,jdk.management,jdk.naming.dns,jdk.net,jdk.unsupported,jdk.zipfs \
       --strip-debug --no-man-pages --no-header-files --compress=zip-6 --output /jre
 
 FROM alpine:3.20

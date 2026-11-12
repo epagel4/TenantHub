@@ -5,17 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 import dev.tenanthub.core.ApiCatalog.Endpoint;
-import dev.tenanthub.core.project.Project;
-import dev.tenanthub.core.project.ProjectRepository;
 import dev.tenanthub.core.security.Action;
 import dev.tenanthub.core.security.ClientScope;
 import dev.tenanthub.core.security.Role;
-import dev.tenanthub.core.task.Task;
-import dev.tenanthub.core.task.TaskRepository;
-import java.time.Instant;
 import java.util.Arrays;
 import java.util.EnumSet;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -37,8 +31,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  */
 class EndpointAuthorizationIT extends IntegrationTest {
 
-  @Autowired ProjectRepository projects;
-  @Autowired TaskRepository tasks;
+  @Autowired Fixtures fixtures;
 
   @Autowired
   @Qualifier("requestMappingHandlerMapping")
@@ -81,13 +74,10 @@ class EndpointAuthorizationIT extends IntegrationTest {
   @ParameterizedTest(name = "{0} → {1}")
   @MethodSource("matrix")
   void enforcesTheRoleMatrix(Caller caller, Endpoint endpoint) throws Exception {
-    var project = projects.save(new Project(ACME, "p", null, "seed", Instant.now()));
-    var task = tasks.save(new Task(ACME, project.getId(), "t", null, "seed", Instant.now()));
+    var data = fixtures.create(ACME);
 
     var req =
-        request(
-                HttpMethod.valueOf(endpoint.method()),
-                endpoint.uri(Map.of("project", project.getId(), "task", task.getId())))
+        request(HttpMethod.valueOf(endpoint.method()), endpoint.uri(data.ids()))
             .header("Authorization", bearer(caller.token().get()));
     if (endpoint.body() != null) {
       req.contentType(MediaType.APPLICATION_JSON).content(endpoint.body());

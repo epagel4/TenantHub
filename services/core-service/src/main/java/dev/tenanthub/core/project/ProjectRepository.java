@@ -1,16 +1,19 @@
 package dev.tenanthub.core.project;
 
-import java.util.Optional;
+import java.time.Instant;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 
+/**
+ * Sem tenant nas assinaturas: o filtro do Hibernate (@TenantId) e o RLS restringem toda consulta.
+ */
 public interface ProjectRepository extends JpaRepository<Project, UUID> {
 
-  Page<Project> findByTenantId(UUID tenantId, Pageable pageable);
-
-  Optional<Project> findByIdAndTenantId(UUID id, UUID tenantId);
-
-  boolean existsByIdAndTenantId(UUID id, UUID tenantId);
+  @Modifying
+  @Query(
+      "update Project p set p.lastActivityAt = :at"
+          + " where p.id = :id and (p.lastActivityAt is null or p.lastActivityAt < :at)")
+  int touch(UUID id, Instant at);
 }

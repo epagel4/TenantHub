@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "tenanthub-core",
+      "credentials": [{ "accessKey": "tenanthub-dev", "secretKey": "tenanthub-dev-secret-only-for-local" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

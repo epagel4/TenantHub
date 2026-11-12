@@ -13,7 +13,9 @@ import java.util.Map;
  */
 public final class ApiCatalog {
 
-  /** {@code action == null}: qualquer token válido. Placeholders: {project}, {task}. */
+  /**
+   * {@code action == null}: qualquer token válido. Placeholders: {project}, {task}, {attachment}.
+   */
   public record Endpoint(String method, String path, Action action, String body) {
     public String uri(Map<String, Object> ids) {
       String uri = path;
@@ -45,7 +47,15 @@ public final class ApiCatalog {
               "PUT", "/api/tasks/{task}", TASK_UPDATE, "{\"title\":\"t2\",\"status\":\"DONE\"}"),
           new Endpoint("DELETE", "/api/tasks/{task}", TASK_DELETE, null),
           new Endpoint("GET", "/api/tasks/{task}/comments", COMMENT_READ, null),
-          new Endpoint("POST", "/api/tasks/{task}/comments", COMMENT_CREATE, "{\"body\":\"oi\"}"));
+          new Endpoint("POST", "/api/tasks/{task}/comments", COMMENT_CREATE, "{\"body\":\"oi\"}"),
+          new Endpoint("GET", "/api/tasks/{task}/attachments", ATTACHMENT_READ, null),
+          new Endpoint(
+              "POST",
+              "/api/tasks/{task}/attachments",
+              ATTACHMENT_CREATE,
+              "{\"filename\":\"a.pdf\",\"contentType\":\"application/pdf\",\"size\":10}"),
+          new Endpoint("GET", "/api/attachments/{attachment}/download", ATTACHMENT_READ, null),
+          new Endpoint("DELETE", "/api/attachments/{attachment}", ATTACHMENT_DELETE, null));
 
   private ApiCatalog() {}
 }

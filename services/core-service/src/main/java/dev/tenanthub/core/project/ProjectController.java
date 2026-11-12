@@ -35,10 +35,20 @@ class ProjectController {
       @NotBlank @Size(max = 120) String name, @Size(max = 2000) String description) {}
 
   record ProjectView(
-      UUID id, String name, String description, String createdBy, Instant createdAt) {
+      UUID id,
+      String name,
+      String description,
+      String createdBy,
+      Instant createdAt,
+      Instant lastActivityAt) {
     static ProjectView of(Project p) {
       return new ProjectView(
-          p.getId(), p.getName(), p.getDescription(), p.getCreatedBy(), p.getCreatedAt());
+          p.getId(),
+          p.getName(),
+          p.getDescription(),
+          p.getCreatedBy(),
+          p.getCreatedAt(),
+          p.getLastActivityAt());
     }
   }
 
@@ -56,7 +66,7 @@ class ProjectController {
       @AuthenticationPrincipal TenantPrincipal p,
       @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
           Pageable page) {
-    return projects.findByTenantId(p.tenantId(), page).map(ProjectView::of);
+    return projects.findAll(page).map(ProjectView::of);
   }
 
   @GetMapping("/{id}")
@@ -71,8 +81,7 @@ class ProjectController {
   ProjectView create(
       @AuthenticationPrincipal TenantPrincipal p, @Valid @RequestBody ProjectInput in) {
     return ProjectView.of(
-        projects.save(
-            new Project(p.tenantId(), in.name(), in.description(), p.subject(), clock.instant())));
+        projects.save(new Project(in.name(), in.description(), p.subject(), clock.instant())));
   }
 
   @PutMapping("/{id}")
@@ -95,6 +104,6 @@ class ProjectController {
   }
 
   private Project load(TenantPrincipal p, UUID id) {
-    return projects.findByIdAndTenantId(id, p.tenantId()).orElseThrow(NotFoundException::new);
+    return projects.findById(id).orElseThrow(NotFoundException::new);
   }
 }

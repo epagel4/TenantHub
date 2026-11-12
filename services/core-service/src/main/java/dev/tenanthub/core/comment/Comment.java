@@ -7,6 +7,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.TenantId;
 
 /** Edição e exclusão de comentário entram na Fase 5 junto com a regra ABAC (autor, 24 h). */
 @Entity
@@ -15,6 +16,8 @@ public class Comment {
 
   @Id private UUID id;
 
+  /** Preenchido pelo Hibernate a partir do TenantContext e usado no filtro de toda consulta. */
+  @TenantId
   @Column(name = "tenant_id", nullable = false, updatable = false)
   private UUID tenantId;
 
@@ -33,9 +36,8 @@ public class Comment {
 
   protected Comment() {}
 
-  public Comment(UUID tenantId, UUID taskId, String authorId, String body, Instant now) {
+  public Comment(UUID taskId, String authorId, String body, Instant now) {
     this.id = UUID.randomUUID();
-    this.tenantId = tenantId;
     this.taskId = taskId;
     this.authorId = authorId;
     this.body = body;

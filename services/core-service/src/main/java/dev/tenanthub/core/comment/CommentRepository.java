@@ -7,5 +7,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface CommentRepository extends JpaRepository<Comment, UUID> {
 
-  Page<Comment> findByTenantIdAndTaskId(UUID tenantId, UUID taskId, Pageable pageable);
+  Page<Comment> findByTaskId(UUID taskId, Pageable pageable);
 }

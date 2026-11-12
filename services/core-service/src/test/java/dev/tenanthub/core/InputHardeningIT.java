@@ -26,7 +26,8 @@ class InputHardeningIT extends IntegrationTest {
 
   @Test
   void unknownFieldsSuchAsTenantIdAreRejected() throws Exception {
-    long before = projects.count();
+    long before = as(ACME, () -> projects.count());
+    long globexBefore = as(GLOBEX, () -> projects.count());
     mvc.perform(
             post("/api/projects")
                 .header("Authorization", bearer(owner))
@@ -35,7 +36,8 @@ class InputHardeningIT extends IntegrationTest {
                     "{\"name\":\"x\",\"tenantId\":\"" + GLOBEX + "\",\"createdBy\":\"someone\"}"))
         .andExpect(status().isBadRequest())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
-    assertThat(projects.count()).isEqualTo(before);
+    assertThat(as(ACME, () -> projects.count())).isEqualTo(before);
+    assertThat(as(GLOBEX, () -> projects.count())).isEqualTo(globexBefore);
   }
 
   @Test
@@ -48,10 +50,11 @@ class InputHardeningIT extends IntegrationTest {
                 .content("{\"name\":\"from-token\"}"))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.createdBy").value("alice"));
-    assertThat(projects.findAll())
+    assertThat(as(ACME, () -> projects.findAll()))
         .filteredOn(p -> p.getName().equals("from-token"))
-        .singleElement()
-        .satisfies(p -> assertThat(p.getTenantId()).isEqualTo(ACME));
+        .hasSize(1);
+    assertThat(as(GLOBEX, () -> projects.findAll()))
+        .noneMatch(p -> p.getName().equals("from-token"));
   }
 
   @Test
@@ -89,7 +92,8 @@ class InputHardeningIT extends IntegrationTest {
 
   @Test
   void otherTenantsResourceLooksExactlyLikeAMissingOne() throws Exception {
-    var acmeProject = projects.save(new Project(ACME, "secret", null, "seed", Instant.now()));
+    var acmeProject =
+        as(ACME, () -> projects.save(new Project("secret", null, "seed", Instant.now())));
     String globexOwner = TestTokens.user(GLOBEX, "OWNER");
 
     var foreign =

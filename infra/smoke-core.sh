@@ -27,3 +27,18 @@ expect 403 "$m2m_read" POST /api/projects '{"name":"x"}' >/dev/null && ok "integ
 expect 404 "$carol" GET "/api/projects/$project" >/dev/null && ok "OWNER do globex não enxerga projeto do acme (404)"
 expect 401 "forjado" GET /api/me >/dev/null && ok "token inválido → 401"
 expect 204 "$alice" DELETE "/api/projects/$project" >/dev/null && ok "OWNER alice apaga o projeto"
+
+# Anexo: metadados na API, bytes direto no S3 por URL pré-assinada (assinada para o endereço público)
+project=$(expect 201 "$alice" POST /api/projects '{"name":"Anexos"}' | field id)
+task=$(expect 201 "$alice" POST "/api/projects/$project/tasks" '{"title":"Com anexo"}' | field id)
+file=$(mktemp); printf 'conteudo do anexo de teste' > "$file"; size=$(wc -c < "$file" | tr -d ' ')
+upload=$(expect 201 "$bob_acme" POST "/api/tasks/$task/attachments" "{\"filename\":\"nota.txt\",\"contentType\":\"text/plain\",\"size\":$size}")
+url=$(echo "$upload" | field url)
+[ "$(curl -sS -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: text/plain' --data-binary @"$file" "$url")" = 200 ] && ok "upload direto no S3 pela URL pré-assinada"
+[ "$(curl -sS -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: text/html' --data-binary @"$file" "$url")" = 403 ] && ok "upload com Content-Type diferente do assinado → 403"
+id=$(python3 -c 'import sys,json;print(json.loads(sys.argv[1])["attachment"]["id"])' "$upload")
+download=$(expect 200 "$m2m_read" GET "/api/attachments/$id/download" | field url)
+[ "$(curl -fsS "$download")" = "$(cat "$file")" ] && ok "download pela URL pré-assinada devolve o mesmo conteúdo"
+expect 404 "$carol" GET "/api/attachments/$id/download" >/dev/null && ok "outro tenant não obtém URL do anexo (404)"
+expect 204 "$alice" DELETE "/api/projects/$project" >/dev/null
+rm -f "$file"

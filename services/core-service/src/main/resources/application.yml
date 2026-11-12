@@ -8,8 +8,16 @@ spring:
   application.name: core-service
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/coredb}
-    username: ${DB_USER:tenanthub}
+    # Papel sem privilégio de dono nem BYPASSRLS (criado pela V3); o Flyway usa o dono.
+    username: ${DB_USER:tenanthub_app}
     password: ${DB_PASSWORD:}
+  flyway:
+    # URL explícita: senão o Boot tenta derivar a conexão do DataSource da aplicação (TenantAwareDataSource).
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/coredb}
+    user: ${FLYWAY_USER:tenanthub}
+    password: ${FLYWAY_PASSWORD:}
+    placeholders:
+      appPassword: ${DB_PASSWORD:}
   jpa:
     open-in-view: false
     hibernate.ddl-auto: validate
@@ -30,3 +38,12 @@ tenanthub:
   jwk-set-uri: ${JWK_SET_URI:http://localhost:9000/oauth2/jwks}
   audience: tenanthub-api
   max-body-bytes: 65536
+  storage:
+    endpoint: ${S3_ENDPOINT:http://localhost:8333}
+    # Endereço que o browser usa nas URLs pré-assinadas (no compose difere do interno).
+    public-endpoint: ${S3_PUBLIC_ENDPOINT:http://localhost:8333}
+    region: us-east-1
+    bucket: ${S3_BUCKET:tenanthub-attachments}
+    access-key: ${S3_ACCESS_KEY:}
+    secret-key: ${S3_SECRET_KEY:}
+    url-ttl: PT5M

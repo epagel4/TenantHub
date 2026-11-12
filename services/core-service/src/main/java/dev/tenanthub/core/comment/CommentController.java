@@ -1,6 +1,8 @@
 package dev.tenanthub.core.comment;
 
+import dev.tenanthub.core.activity.ActivityEvent;
 import dev.tenanthub.core.security.TenantPrincipal;
+import dev.tenanthub.core.task.Task;
 import dev.tenanthub.core.task.TaskRepository;
 import dev.tenanthub.core.web.NotFoundException;
 import jakarta.validation.Valid;
@@ -9,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -16,6 +19,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -38,11 +42,17 @@ class CommentController {
   private final CommentRepository comments;
   private final TaskRepository tasks;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
 
-  CommentController(CommentRepository comments, TaskRepository tasks, Clock clock) {
+  CommentController(
+      CommentRepository comments,
+      TaskRepository tasks,
+      Clock clock,
+      ApplicationEventPublisher events) {
     this.comments = comments;
     this.tasks = tasks;
     this.clock = clock;
+    this.events = events;
   }
 
   @GetMapping("/api/tasks/{taskId}/comments")
@@ -52,25 +62,26 @@ class CommentController {
       @PathVariable UUID taskId,
       @PageableDefault(size = 50, sort = "createdAt", direction = Sort.Direction.ASC)
           Pageable page) {
-    requireTask(p, taskId);
-    return comments.findByTenantIdAndTaskId(p.tenantId(), taskId, page).map(CommentView::of);
+    requireTask(taskId);
+    return comments.findByTaskId(taskId, page).map(CommentView::of);
   }
 
   @PostMapping("/api/tasks/{taskId}/comments")
+  @Transactional
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAuthority('COMMENT_CREATE')")
   CommentView create(
       @AuthenticationPrincipal TenantPrincipal p,
       @PathVariable UUID taskId,
       @Valid @RequestBody NewComment in) {
-    requireTask(p, taskId);
-    return CommentView.of(
-        comments.save(new Comment(p.tenantId(), taskId, p.subject(), in.body(), clock.instant())));
+    Task task = requireTask(taskId);
+    Comment comment = comments.save(new Comment(taskId, p.subject(), in.body(), clock.instant()));
+    events.publishEvent(
+        new ActivityEvent(p.tenantId(), task.getProjectId(), comment.getCreatedAt()));
+    return CommentView.of(comment);
   }
 
-  private void requireTask(TenantPrincipal p, UUID taskId) {
-    if (!tasks.existsByIdAndTenantId(taskId, p.tenantId())) {
-      throw new NotFoundException();
-    }
+  private Task requireTask(UUID taskId) {
+    return tasks.findById(taskId).orElseThrow(NotFoundException::new);
   }
 }

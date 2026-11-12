@@ -7,6 +7,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.TenantId;
 
 @Entity
 @Table(name = "projects")
@@ -14,6 +15,8 @@ public class Project {
 
   @Id private UUID id;
 
+  /** Preenchido pelo Hibernate a partir do TenantContext e usado no filtro de toda consulta. */
+  @TenantId
   @Column(name = "tenant_id", nullable = false, updatable = false)
   private UUID tenantId;
 
@@ -26,13 +29,15 @@ public class Project {
   @Column(name = "created_at", updatable = false)
   private Instant createdAt;
 
+  @Column(name = "last_activity_at")
+  private Instant lastActivityAt;
+
   @Version private Long version;
 
   protected Project() {}
 
-  public Project(UUID tenantId, String name, String description, String createdBy, Instant now) {
+  public Project(String name, String description, String createdBy, Instant now) {
     this.id = UUID.randomUUID();
-    this.tenantId = tenantId;
     this.name = name;
     this.description = description;
     this.createdBy = createdBy;
@@ -66,5 +71,9 @@ public class Project {
 
   public Instant getCreatedAt() {
     return createdAt;
+  }
+
+  public Instant getLastActivityAt() {
+    return lastActivityAt;
   }
 }

@@ -12,22 +12,15 @@ class RolePermissionsTest {
 
   @Test
   void matrixIsExactlyTheDocumentedOne() {
-    assertThat(Role.VIEWER.actions())
-        .containsExactlyInAnyOrder(PROJECT_READ, TASK_READ, COMMENT_READ);
-    assertThat(Role.MEMBER.actions())
-        .containsExactlyInAnyOrder(
-            PROJECT_READ, TASK_READ, COMMENT_READ, TASK_CREATE, TASK_UPDATE, COMMENT_CREATE);
-    assertThat(Role.ADMIN.actions())
-        .containsExactlyInAnyOrder(
-            PROJECT_READ,
-            TASK_READ,
-            COMMENT_READ,
-            TASK_CREATE,
-            TASK_UPDATE,
-            COMMENT_CREATE,
-            PROJECT_CREATE,
-            PROJECT_UPDATE,
-            TASK_DELETE);
+    var viewer = EnumSet.of(PROJECT_READ, TASK_READ, COMMENT_READ, ATTACHMENT_READ);
+    var member = EnumSet.copyOf(viewer);
+    member.addAll(EnumSet.of(TASK_CREATE, TASK_UPDATE, COMMENT_CREATE, ATTACHMENT_CREATE));
+    var admin = EnumSet.copyOf(member);
+    admin.addAll(EnumSet.of(PROJECT_CREATE, PROJECT_UPDATE, TASK_DELETE, ATTACHMENT_DELETE));
+
+    assertThat(Role.VIEWER.actions()).isEqualTo(viewer);
+    assertThat(Role.MEMBER.actions()).isEqualTo(member);
+    assertThat(Role.ADMIN.actions()).isEqualTo(admin);
     assertThat(Role.OWNER.actions()).isEqualTo(EnumSet.allOf(Action.class));
   }
 

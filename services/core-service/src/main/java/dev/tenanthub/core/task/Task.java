@@ -9,6 +9,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.TenantId;
 
 @Entity
 @Table(name = "tasks")
@@ -22,6 +23,8 @@ public class Task {
 
   @Id private UUID id;
 
+  /** Preenchido pelo Hibernate a partir do TenantContext e usado no filtro de toda consulta. */
+  @TenantId
   @Column(name = "tenant_id", nullable = false, updatable = false)
   private UUID tenantId;
 
@@ -44,15 +47,8 @@ public class Task {
 
   protected Task() {}
 
-  public Task(
-      UUID tenantId,
-      UUID projectId,
-      String title,
-      String description,
-      String createdBy,
-      Instant now) {
+  public Task(UUID projectId, String title, String description, String createdBy, Instant now) {
     this.id = UUID.randomUUID();
-    this.tenantId = tenantId;
     this.projectId = projectId;
     this.title = title;
     this.description = description;
@@ -69,6 +65,10 @@ public class Task {
 
   public UUID getId() {
     return id;
+  }
+
+  public UUID getTenantId() {
+    return tenantId;
   }
 
   public UUID getProjectId() {

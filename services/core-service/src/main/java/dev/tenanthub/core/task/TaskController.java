@@ -1,5 +1,6 @@
 package dev.tenanthub.core.task;
 
+import dev.tenanthub.core.activity.ActivityEvent;
 import dev.tenanthub.core.project.ProjectRepository;
 import dev.tenanthub.core.security.TenantPrincipal;
 import dev.tenanthub.core.web.NotFoundException;
@@ -10,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -60,11 +62,17 @@ class TaskController {
   private final TaskRepository tasks;
   private final ProjectRepository projects;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
 
-  TaskController(TaskRepository tasks, ProjectRepository projects, Clock clock) {
+  TaskController(
+      TaskRepository tasks,
+      ProjectRepository projects,
+      Clock clock,
+      ApplicationEventPublisher events) {
     this.tasks = tasks;
     this.projects = projects;
     this.clock = clock;
+    this.events = events;
   }
 
   @GetMapping("/api/projects/{projectId}/tasks")
@@ -75,10 +83,11 @@ class TaskController {
       @PageableDefault(size = 50, sort = "createdAt", direction = Sort.Direction.DESC)
           Pageable page) {
     requireProject(p, projectId);
-    return tasks.findByTenantIdAndProjectId(p.tenantId(), projectId, page).map(TaskView::of);
+    return tasks.findByProjectId(projectId, page).map(TaskView::of);
   }
 
   @PostMapping("/api/projects/{projectId}/tasks")
+  @Transactional
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAuthority('TASK_CREATE')")
   TaskView create(
@@ -86,15 +95,10 @@ class TaskController {
       @PathVariable UUID projectId,
       @Valid @RequestBody NewTask in) {
     requireProject(p, projectId);
-    return TaskView.of(
-        tasks.save(
-            new Task(
-                p.tenantId(),
-                projectId,
-                in.title(),
-                in.description(),
-                p.subject(),
-                clock.instant())));
+    Task task =
+        tasks.save(new Task(projectId, in.title(), in.description(), p.subject(), clock.instant()));
+    events.publishEvent(new ActivityEvent(p.tenantId(), projectId, task.getCreatedAt()));
+    return TaskView.of(task);
   }
 
   @GetMapping("/api/tasks/{id}")
@@ -123,12 +127,12 @@ class TaskController {
   }
 
   private void requireProject(TenantPrincipal p, UUID projectId) {
-    if (!projects.existsByIdAndTenantId(projectId, p.tenantId())) {
+    if (!projects.existsById(projectId)) {
       throw new NotFoundException();
     }
   }
 
   private Task load(TenantPrincipal p, UUID id) {
-    return tasks.findByIdAndTenantId(id, p.tenantId()).orElseThrow(NotFoundException::new);
+    return tasks.findById(id).orElseThrow(NotFoundException::new);
   }
 }

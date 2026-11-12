@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Smoke test do core-service com tokens reais do auth-server. O core não publica porta no host (P2),
+# então as chamadas saem de um container curl na rede do compose. Uso: infra/smoke-core.sh
+set -euo pipefail
+source "$(dirname "$0")/lib/oauth.sh"
+CORE=http://core-service:8080
+
+# core <token> <método> <path> [json]  → "status corpo"
+core() {
+  local args=(-sS -w '\n%{http_code}' -X "$2" -H "Authorization: Bearer $1")
+  [ $# -ge 4 ] && args+=(-H 'Content-Type: application/json' -d "$4")
+  docker run --rm --network tenanthub_default curlimages/curl:8.11.1 "${args[@]}" "$CORE$3"
+}
+expect() { local out; out=$(core "${@:2}"); [ "$(tail -n1 <<<"$out")" = "$1" ] || { echo "✘ $2 $3 → $(tail -n1 <<<"$out") (esperado $1)"; exit 1; }; sed '$d' <<<"$out"; }
+
+alice=$(user_tokens alice@acme.test acme | field access_token)
+bob_acme=$(user_tokens bob@acme.test acme | field access_token)
+carol=$(user_tokens carol@globex.test globex | field access_token)
+m2m_read=$(m2m_token projects:read)
+
+project=$(expect 201 "$alice" POST /api/projects '{"name":"Roadmap"}' | field id)
+ok "OWNER alice cria projeto $project"
+expect 201 "$bob_acme" POST "/api/projects/$project/tasks" '{"title":"Escrever ADR"}' >/dev/null && ok "MEMBER bob cria tarefa"
+expect 403 "$bob_acme" DELETE "/api/projects/$project" >/dev/null && ok "MEMBER bob não apaga projeto (403)"
+expect 200 "$m2m_read" GET "/api/projects/$project" >/dev/null && ok "integração projects:read lê o projeto"
+expect 403 "$m2m_read" POST /api/projects '{"name":"x"}' >/dev/null && ok "integração projects:read não cria (403)"
+expect 404 "$carol" GET "/api/projects/$project" >/dev/null && ok "OWNER do globex não enxerga projeto do acme (404)"
+expect 401 "forjado" GET /api/me >/dev/null && ok "token inválido → 401"
+expect 204 "$alice" DELETE "/api/projects/$project" >/dev/null && ok "OWNER alice apaga o projeto"

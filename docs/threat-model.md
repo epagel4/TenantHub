@@ -164,7 +164,7 @@ Legenda da coluna **Fase**: número da fase que entrega a mitigação. **Prova**
 | **I-07** | **SSRF via URL de webhook** (`http://169.254.169.254/`, `localhost`, `redis:6379`, IPv6 `::1`, IPs decimais/octais, DNS rebinding, redirect para IP interno) | TB5 | **Alta** | Somente `https`; resolver DNS e rejeitar loopback, privados (RFC 1918), link-local, CGNAT, multicast, ULA IPv6 e IPv4-mapeado; **conectar no IP já validado** (sem nova resolução, evita rebinding); não seguir redirects; timeouts curtos; tamanho máximo da resposta lida; validação no cadastro **e** a cada entrega | 8 | testes tabulares com cada forma de endereço interno; teste de rebinding com resolvedor falso |
 | I-08 | Exportação LGPD inclui dados de outros titulares ou de outro tenant | CORE | Média | Exportação só do próprio usuário (ou pelo OWNER para membros do seu tenant); conteúdo limitado ao que o titular criou e seus dados cadastrais | 8 | teste: exportação não contém e-mail/nome de outros usuários |
 | I-09 | Anexo acessado por URL adivinhada ou compartilhada | TB6 | Média | Bucket privado; GET presigned de curta duração (≤ 5 min) emitido só após autorização | 4 | teste: URL expirada → 403 do MinIO |
-| I-10 | CORS permissivo permite que site terceiro leia respostas | GW | Média | Allowlist explícita de origens; sem `*` com credenciais; métodos e headers restritos | 3, 7 | teste: origem não listada não recebe `Access-Control-Allow-Origin` |
+| I-10 | CORS permissivo permite que site terceiro leia respostas | GW | Média | Allowlist explícita de origens no gateway; sem `*` com credenciais; métodos e headers restritos. O core-service não responde CORS (não é acessível pelo browser) | 7 | teste: origem não listada não recebe `Access-Control-Allow-Origin` |
 | I-11 | Enumeração de usuários no login (mensagem ou tempo diferentes para e-mail inexistente) | AS | Baixa | Mensagem única; verificação de hash executada mesmo para usuário inexistente (hash fictício) | 6 | teste de mensagem igual |
 | I-12 | Timing attack em comparação de HMAC, segredos e códigos | todos | Baixa | `MessageDigest.isEqual` / verificação do Argon2 (tempo constante) | 6, 7, 8 | revisão + SAST |
 
@@ -184,7 +184,7 @@ Legenda da coluna **Fase**: número da fase que entrega a mitigação. **Prova**
 
 | ID | Ameaça | Elemento | Sev. | Mitigação | Fase | Prova |
 |---|---|---|---|---|---|---|
-| E-01 | MEMBER/VIEWER altera o próprio papel ou o de outro; ADMIN se promove a OWNER; tenant fica sem OWNER | CORE | Alta | Matriz RBAC central: só OWNER concede OWNER/ADMIN; ADMIN gerencia MEMBER/VIEWER; impedir remoção/rebaixamento do último OWNER; papel lido do banco por tenant, não de input | 5 | testes tabulares papel × ação × recurso (a mesma matriz gera a tabela do README) |
+| E-01 | MEMBER/VIEWER altera o próprio papel ou o de outro; ADMIN se promove a OWNER; tenant fica sem OWNER | CORE | Alta | Matriz RBAC central: só OWNER concede OWNER/ADMIN; ADMIN gerencia MEMBER/VIEWER; impedir remoção/rebaixamento do último OWNER; o papel vem só da claim `roles`, que o auth-server emite a partir do banco para o par (usuário, `tid`), nunca de input | 5 | testes tabulares papel × ação × recurso (a mesma matriz gera a tabela do README) |
 | E-02 | Token emitido para o tenant A usado no tenant B (usuário membro de ambos ou não) | CORE | Alta | `tid` obrigatório no token; papel resolvido para o par (usuário, `tid`); trocar de tenant exige novo token (ver Q1) | 3, 4 | suíte de vazamento inclui usuário membro dos dois tenants |
 | E-03 | API key ou cliente M2M excede seus escopos | GW, CORE | Alta | Escopos verificados por endpoint; API keys nunca recebem escopos administrativos (membros, papéis, chaves, webhooks, LGPD) | 7 | teste por escopo |
 | E-04 | Confused deputy: core confia que o gateway já autorizou | TB3 | Alta | core-service é resource server completo: revalida JWT e aplica RBAC/ABAC sozinho | 3 | teste chamando o core direto (sem gateway) com token inválido → 401 |
@@ -212,6 +212,7 @@ Legenda da coluna **Fase**: número da fase que entrega a mitigação. **Prova**
 | R-RES-03 | Access token JWT não pode ser revogado antes de expirar | TTL curto (5 min); revogação de família corta o refresh. Introspecção a cada request foi descartada por custo. |
 | R-RES-04 | DBA com superuser consegue apagar a tabela de auditoria inteira | a cadeia de hash detecta alteração, não impede destruição; exportação externa (WORM) ficaria para produção. |
 | R-RES-05 | Arquivos enviados não passam por antivírus | fora do foco; o download como `attachment` com `nosniff` reduz o impacto. |
+| R-RES-07 | Mudança ou remoção de papel leva até 5 min para valer em tokens já emitidos | o papel viaja no access token (TTL de 5 min). O refresh já confere o pertencimento de novo; consultar o auth-server a cada request foi descartado pelo acoplamento. |
 | R-RES-06 | Sem recuperação de senha self-service | fora do escopo (Q7); reset é feito pelo OWNER/ADMIN e auditado. |
 
 ## 8. Rastreabilidade: requisito → ameaças

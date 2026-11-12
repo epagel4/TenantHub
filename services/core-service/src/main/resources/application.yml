@@ -1,0 +1,32 @@
+server:
+  port: 8080
+  error:
+    include-stacktrace: never
+    include-message: never
+
+spring:
+  application.name: core-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/coredb}
+    username: ${DB_USER:tenanthub}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate.ddl-auto: validate
+  mvc.problemdetails.enabled: true
+  # Mass assignment (T-01): campo desconhecido no corpo, como tenantId, é erro 400 e não é ignorado em silêncio.
+  jackson.deserialization.fail-on-unknown-properties: true
+  # Não usar @EnableSpringDataWebSupport: ele desliga esta autoconfiguração e o teto de página some.
+  data.web.pageable:
+    max-page-size: 100
+    serialization-mode: via-dto
+
+management:
+  endpoints.web.exposure.include: health
+
+tenanthub:
+  # O issuer validado é o público (o que o browser vê); as chaves são buscadas pela rede interna.
+  issuer: ${ISSUER:http://localhost:9000}
+  jwk-set-uri: ${JWK_SET_URI:http://localhost:9000/oauth2/jwks}
+  audience: tenanthub-api
+  max-body-bytes: 65536

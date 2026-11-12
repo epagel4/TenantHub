@@ -27,6 +27,8 @@ tenanthub:
     # Tempo que uma chave aposentada continua no JWKS. Precisa ser maior que o TTL do maior token assinado.
     retention: P1D
     check-interval: PT1H
+  # Por IP, em POST /login e /mfa (S-01). O bloqueio por conta é separado (LoginAttempts).
+  login-attempts-per-minute: ${LOGIN_ATTEMPTS_PER_MINUTE:10}
   spa-redirect-uris: ${SPA_REDIRECT_URIS:http://127.0.0.1:5173/callback}
   demo-seed:
     enabled: ${DEMO_SEED:false}

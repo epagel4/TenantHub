@@ -14,7 +14,11 @@ class LoginSecurityIT extends IntegrationTest {
   @Test
   void loginWithoutCsrfTokenIsForbidden() throws Exception {
     var response =
-        mvc.perform(post("/login").param("username", "alice@acme.test").param("password", PASSWORD))
+        mvc.perform(
+                post("/login")
+                    .with(fromRandomIp())
+                    .param("username", "alice@acme.test")
+                    .param("password", PASSWORD))
             .andReturn()
             .getResponse();
     assertThat(response.getStatus()).isEqualTo(403);
@@ -28,6 +32,7 @@ class LoginSecurityIT extends IntegrationTest {
         post("/login")
             .session(session)
             .with(csrf())
+            .with(fromRandomIp())
             .param("username", "alice@acme.test")
             .param("password", PASSWORD));
     assertThat(session.getId()).isNotEqualTo(before);
@@ -42,7 +47,11 @@ class LoginSecurityIT extends IntegrationTest {
 
   private String loginFailure(String email) throws Exception {
     return mvc.perform(
-            post("/login").with(csrf()).param("username", email).param("password", "wrong"))
+            post("/login")
+                .with(csrf())
+                .with(fromRandomIp())
+                .param("username", email)
+                .param("password", "wrong"))
         .andReturn()
         .getResponse()
         .getRedirectedUrl();

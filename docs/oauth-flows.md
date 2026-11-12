@@ -3,6 +3,8 @@
 Diagramas de cada fluxo implementado. Os IDs entre parênteses são ameaças de [threat-model.md](threat-model.md).
 Para reproduzir os fluxos contra o compose: `infra/smoke-auth.sh`.
 
+Toda autorização é guardada com os valores de token só como `h1:` + SHA-256 (`HashingAuthorizationService`).
+
 | Cliente | Tipo | Grants | Autenticação | TTLs |
 |---|---|---|---|---|
 | `tenanthub-spa` | público | `authorization_code` (PKCE S256 obrigatório), `refresh_token` | `none` | code 60 s, access 5 min, refresh 8 h (rotativo) |
@@ -54,12 +56,48 @@ sequenceDiagram
   AS->>DB: membership ainda existe? (membro removido → invalid_grant)
   AS->>DB: substitui RT1 por RT2 (reuseRefreshTokens=false)
   AS-->>B: novo access_token + RT2
-  B->>AS: POST /oauth2/token refresh_token=RT1 (reuso)
-  AS-->>B: 400 invalid_grant
-  Note over AS,DB: Fase 6: o reuso de RT1 vai revogar a família inteira (RT2 incluso)<br/>e registrar TOKEN_REUSE_DETECTED (S-04)
+  AS->>DB: INSERT hash(RT1) em refresh_token_history (PK = compare-and-set)
+  participant X as Atacante (copiou RT1)
+  X->>AS: POST /oauth2/token refresh_token=RT1 (reuso)
+  AS->>DB: hash(RT1) não está em nenhuma autorização, mas está no histórico → família F
+  AS->>DB: DELETE autorização F (RT2, access e id token registrados)
+  AS->>DB: security_events: TOKEN_REUSE_DETECTED
+  AS-->>X: 400 invalid_grant
+  B->>AS: POST /oauth2/token refresh_token=RT2
+  AS-->>B: 400 invalid_grant (família revogada: o usuário faz login de novo)
 ```
 
+Se dois requests usam o mesmo RT ao mesmo tempo, os dois passam pela rotação, mas só um consegue inserir o hash no histórico. O outro detecta o reuso e revoga a família. Access tokens JWT já emitidos continuam válidos até expirar, no máximo 5 min (R-RES-03).
+
 O Spring Authorization Server não emite refresh token para cliente público. O TenantHub emite, como o RFC 9700 §4.14.2 permite quando há rotação. Para isso tem um gerador de refresh token próprio e um conversor + provider que autenticam o cliente público no grant `refresh_token` (`token/PublicClientRefreshTokenAuthentication.java`).
+
+## 2.1 Login com MFA (TOTP)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant B as Browser
+  participant AS as auth-server
+  participant DB as authdb
+
+  B->>AS: GET /oauth2/authorize (sem sessão)
+  AS-->>B: 302 /login (pedido salvo na sessão)
+  B->>AS: POST /login (senha, _csrf) [rate limit por IP]
+  AS->>DB: conta bloqueada? (locked_until) → mesma mensagem de credencial errada
+  AS->>DB: Argon2id ok; mfa_enabled = true
+  AS-->>B: 302 /mfa (sessão = MfaPendingAuthentication, "anônima")
+  B->>AS: GET /oauth2/authorize (tentativa de pular o 2º fator)
+  AS-->>B: 302 /mfa
+  B->>AS: POST /mfa code=123456 (_csrf)
+  AS->>DB: decifra o segredo (KEK); confere o passo atual ±1
+  AS->>DB: UPDATE mfa_last_step se passo > último (replay → recusa)
+  AS->>AS: troca o id de sessão; restaura a autenticação completa
+  AS->>DB: zera failed_attempts; LOGIN_SUCCESS
+  AS-->>B: 302 de volta ao /oauth2/authorize salvo → code (fluxo 1)
+  Note over B,AS: Código errado: /mfa?error. Com 3 erros a sessão parcial cai.<br/>Todo erro conta no bloqueio da conta (5 → 1 min, dobrando até 30 min).
+```
+
+Cadastro: `POST /api/me/mfa/enrollment` (exige a senha) devolve o segredo e o `otpauth://`. `POST /api/me/mfa/activation` com um código válido ativa o MFA e devolve 10 códigos de recuperação, mostrados uma única vez. `DELETE /api/me/mfa` exige senha e código.
 
 ## 3. Client Credentials (integração M2M)
 

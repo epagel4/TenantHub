@@ -31,6 +31,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.testcontainers.containers.PostgreSQLContainer;
 
@@ -64,7 +65,7 @@ public abstract class IntegrationTest {
   @Autowired protected JdbcClient jdbc;
 
   protected record Pkce(String verifier, String challenge) {
-    static Pkce random() throws Exception {
+    public static Pkce random() throws Exception {
       byte[] bytes = new byte[32];
       new SecureRandom().nextBytes(bytes);
       String verifier = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -81,6 +82,7 @@ public abstract class IntegrationTest {
                 post("/login")
                     .session(session)
                     .with(csrf())
+                    .with(fromRandomIp())
                     .param("username", email)
                     .param("password", PASSWORD))
             .andReturn()
@@ -88,6 +90,20 @@ public abstract class IntegrationTest {
     assertThat(response.getRedirectedUrl()).doesNotContain("error");
     return session;
   }
+
+  /**
+   * Cada login de teste vem de um IP diferente: o rate limit por IP (10/min) não vaza entre testes.
+   */
+  protected static RequestPostProcessor fromRandomIp() {
+    String ip =
+        "10." + RANDOM.nextInt(256) + "." + RANDOM.nextInt(256) + "." + (1 + RANDOM.nextInt(254));
+    return r -> {
+      r.setRemoteAddr(ip);
+      return r;
+    };
+  }
+
+  private static final SecureRandom RANDOM = new SecureRandom();
 
   protected MockHttpServletRequestBuilder authorizeRequest(MockHttpSession session, String tenant) {
     var req =

@@ -36,6 +36,8 @@ services:
       DEMO_SEED: "true"
       DEMO_PASSWORD: ${DEMO_PASSWORD:-tenanthub-demo}
       DEMO_M2M_SECRET: ${DEMO_M2M_SECRET:-acme-integration-dev-secret}
+      # dev: smoke tests fazem vários logins seguidos do mesmo IP; o padrão de produção é 10/min
+      LOGIN_ATTEMPTS_PER_MINUTE: "30"
     ports:
       - "9000:9000"
     healthcheck:

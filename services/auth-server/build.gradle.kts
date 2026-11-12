@@ -9,6 +9,7 @@ dependencies {
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation(libs.bcprov)
+    implementation(libs.bucket4j.core)
     runtimeOnly("org.postgresql:postgresql")
     testImplementation("org.springframework.security:spring-security-test")
 }

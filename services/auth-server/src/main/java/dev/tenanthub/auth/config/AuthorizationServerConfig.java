@@ -3,8 +3,15 @@ package dev.tenanthub.auth.config;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
+import dev.tenanthub.auth.crypto.Aead;
+import dev.tenanthub.auth.events.SecurityEvents;
 import dev.tenanthub.auth.keys.SigningKeyStore;
+import dev.tenanthub.auth.login.LoginHandlers;
+import dev.tenanthub.auth.login.LoginRateLimitFilter;
+import dev.tenanthub.auth.mfa.MfaPendingAuthentication;
+import dev.tenanthub.auth.token.HashingAuthorizationService;
 import dev.tenanthub.auth.token.PublicClientRefreshTokenAuthentication;
+import dev.tenanthub.auth.token.RefreshTokenReuseDetector;
 import dev.tenanthub.auth.token.TenantClaimsCustomizer;
 import java.time.Clock;
 import java.time.Instant;
@@ -41,6 +48,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.authorization.JdbcOAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2RefreshTokenAuthenticationProvider;
 import org.springframework.security.oauth2.server.authorization.client.JdbcRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.config.annotation.web.configuration.OAuth2AuthorizationServerConfiguration;
@@ -51,6 +59,7 @@ import org.springframework.security.oauth2.server.authorization.token.JwtGenerat
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 
 @Configuration(proxyBeanMethods = false)
@@ -59,13 +68,30 @@ public class AuthorizationServerConfig {
   @Bean
   @Order(1)
   SecurityFilterChain authorizationServerChain(
-      HttpSecurity http, RegisteredClientRepository clients) throws Exception {
+      HttpSecurity http,
+      RegisteredClientRepository clients,
+      OAuth2AuthorizationService authorizations,
+      JdbcClient jdbc,
+      SecurityEvents events,
+      Clock clock)
+      throws Exception {
     var as = OAuth2AuthorizationServerConfigurer.authorizationServer();
     http.securityMatcher(as.getEndpointsMatcher())
         .with(
             as,
             c ->
                 c.oidc(Customizer.withDefaults())
+                    // reuso de refresh token revoga a família (S-04)
+                    .tokenEndpoint(
+                        te ->
+                            te.authenticationProviders(
+                                providers ->
+                                    providers.replaceAll(
+                                        p ->
+                                            p instanceof OAuth2RefreshTokenAuthenticationProvider
+                                                ? new RefreshTokenReuseDetector(
+                                                    p, authorizations, jdbc, events, clock)
+                                                : p)))
                     .clientAuthentication(
                         ca ->
                             ca.authenticationConverter(
@@ -79,7 +105,17 @@ public class AuthorizationServerConfig {
         .exceptionHandling(
             e ->
                 e.defaultAuthenticationEntryPointFor(
-                    new LoginUrlAuthenticationEntryPoint("/login"), browser()))
+                    // senha já conferida e MFA pendente: volta para o segundo fator, não para o
+                    // login
+                    (req, res, ex) -> {
+                      // o ExceptionTranslationFilter já limpou o contexto: o estado vem da sessão
+                      if (MfaPendingAuthentication.isPending(req)) {
+                        res.sendRedirect("/mfa");
+                      } else {
+                        new LoginUrlAuthenticationEntryPoint("/login").commence(req, res, ex);
+                      }
+                    },
+                    browser()))
         // /userinfo é protegido pelo próprio access token
         .oauth2ResourceServer(rs -> rs.jwt(Customizer.withDefaults()));
     return http.build();
@@ -107,16 +143,23 @@ public class AuthorizationServerConfig {
 
   @Bean
   @Order(3)
-  SecurityFilterChain loginChain(HttpSecurity http) throws Exception {
+  SecurityFilterChain loginChain(HttpSecurity http, LoginHandlers handlers, AuthProperties props)
+      throws Exception {
     // CSRF, troca do id de sessão no login e cabeçalhos de segurança: padrões do Spring Security
     // (S-11).
     http.authorizeHttpRequests(
             a ->
                 a.requestMatchers("/actuator/health/**", "/error")
                     .permitAll()
+                    .requestMatchers("/mfa")
+                    .hasAuthority(MfaPendingAuthentication.AUTHORITY)
                     .anyRequest()
                     .authenticated())
-        .formLogin(Customizer.withDefaults());
+        .formLogin(f -> f.successHandler(handlers.success()).failureHandler(handlers.failure()))
+        .securityContext(c -> c.securityContextRepository(LoginHandlers.CONTEXTS))
+        .addFilterBefore(
+            new LoginRateLimitFilter(props.loginAttemptsPerMinute()),
+            UsernamePasswordAuthenticationFilter.class);
     return http.build();
   }
 
@@ -130,10 +173,16 @@ public class AuthorizationServerConfig {
     return new JdbcRegisteredClientRepository(jdbc);
   }
 
+  /** Tokens só como hash no banco (A4); ver HashingAuthorizationService. */
   @Bean
   OAuth2AuthorizationService authorizationService(
       JdbcOperations jdbc, RegisteredClientRepository clients) {
-    return new JdbcOAuth2AuthorizationService(jdbc, clients);
+    return new HashingAuthorizationService(new JdbcOAuth2AuthorizationService(jdbc, clients));
+  }
+
+  @Bean
+  Aead aead(AuthProperties props) {
+    return Aead.fromBase64(props.kek());
   }
 
   /** JWKS publicado: chave ativa + aposentadas em retenção (só a parte pública sai no endpoint). */
@@ -200,17 +249,24 @@ public class AuthorizationServerConfig {
   }
 
   @Bean
-  UserDetailsService userDetailsService(JdbcClient jdbc) {
+  UserDetailsService userDetailsService(JdbcClient jdbc, Clock clock) {
     // DaoAuthenticationProvider já compara contra um hash fictício quando o usuário não existe
     // (I-11).
     return email ->
-        jdbc.sql("SELECT email, password_hash, enabled FROM users WHERE lower(email) = lower(?)")
+        jdbc.sql(
+                "SELECT email, password_hash, enabled, locked_until FROM users"
+                    + " WHERE lower(email) = lower(?)")
             .param(email)
             .query(
                 (rs, i) ->
                     User.withUsername(rs.getString(1))
                         .password(rs.getString(2))
                         .disabled(!rs.getBoolean(3))
+                        // bloqueada: o DaoAuthenticationProvider recusa antes de checar a senha
+                        // (D-03)
+                        .accountLocked(
+                            rs.getTimestamp(4) != null
+                                && rs.getTimestamp(4).toInstant().isAfter(clock.instant()))
                         .build())
             .optional()
             .orElseThrow(() -> new UsernameNotFoundException("user not found"));

@@ -11,7 +11,8 @@ public record AuthProperties(
     String kek,
     Keys keys,
     List<String> spaRedirectUris,
-    DemoSeed demoSeed) {
+    DemoSeed demoSeed,
+    int loginAttemptsPerMinute) {
 
   public record Keys(Duration rotationInterval, Duration retention, Duration checkInterval) {}
 

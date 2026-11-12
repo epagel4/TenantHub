@@ -36,10 +36,10 @@ public class SigningKeyStore {
   private final AuthProperties.Keys config;
 
   public SigningKeyStore(
-      JdbcClient jdbc, TransactionTemplate tx, AuthProperties props, Clock clock) {
+      JdbcClient jdbc, TransactionTemplate tx, Aead aead, AuthProperties props, Clock clock) {
     this.jdbc = jdbc;
     this.tx = tx;
-    this.aead = Aead.fromBase64(props.kek());
+    this.aead = aead;
     this.clock = clock;
     this.config = props.keys();
   }

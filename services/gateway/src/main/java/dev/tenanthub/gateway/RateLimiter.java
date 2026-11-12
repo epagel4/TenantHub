@@ -92,7 +92,10 @@ public class RateLimiter {
         .thenApply(probe -> result(probe, policy, perMinute, false))
         .exceptionally(
             e -> {
-              log.warn("rate limit: Redis indisponível ({}), usando limite local", e.toString());
+              // só o tipo da exceção: a mensagem vem de fora (rede/Redis) e pode trazer CRLF
+              log.warn(
+                  "rate limit: Redis indisponível ({}), usando limite local",
+                  e.getClass().getSimpleName());
               Bucket bucket =
                   local.computeIfAbsent(
                       key + ":" + perMinute,

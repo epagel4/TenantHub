@@ -45,8 +45,9 @@ public class SsrfGuard implements DnsResolver {
     } catch (IllegalArgumentException e) {
       throw new BlockedTarget("URL inválida");
     }
-    String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
-    if (!scheme.equals("https") && !(allowHttp && scheme.equals("http"))) {
+    // comparação exata, sem toLowerCase: "HTTPS://" é recusado em vez de normalizado
+    String scheme = uri.getScheme();
+    if (!"https".equals(scheme) && !(allowHttp && "http".equals(scheme))) {
       throw new BlockedTarget("só https");
     }
     if (uri.getRawUserInfo() != null || uri.getHost() == null || uri.getRawFragment() != null) {

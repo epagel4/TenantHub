@@ -190,8 +190,8 @@ Legenda da coluna **Fase**: número da fase que entrega a mitigação. **Prova**
 | E-04 | Confused deputy: core confia que o gateway já autorizou | TB3 | Alta | core-service é resource server completo: revalida JWT e aplica RBAC/ABAC sozinho | 3 | teste chamando o core direto (sem gateway) com token inválido → 401 |
 | E-05 | Burlar regra ABAC temporal (editar comentário após 24h) mandando data no request ou explorando fuso | CORE | Média | Políticas recebem `Clock` injetado; tempo é do servidor, em UTC; `createdAt` gravado pelo servidor | 5 | testes com relógio fixo em 23h59 e 24h01 |
 | E-06 | Abuso do fluxo de anonimização/exportação LGPD para agir sobre outro usuário | CORE | Alta | Somente o próprio titular ou OWNER do tenant; exclusão exige reautenticação recente (`auth_time` ≤ 5 min) | 8 | teste de autorização dos endpoints LGPD |
-| E-07 | Dependência ou imagem base com CVE crítica permite RCE | supply chain | Alta | OWASP Dependency-Check e Trivy falhando o build em CVSS ≥ 7; imagens com usuário não-root e base mínima; versões fixadas | 9 | pipeline falhando com dependência vulnerável proposital (teste negativo) |
-| E-08 | Console administrativo/actuator exposto | CORE, GW | Média | Actuator só `health` e `prometheus`, em porta de gerenciamento interna; nada de `env`, `heapdump` | 3, 7 | ZAP + teste de rota |
+| E-07 | Dependência ou imagem base com CVE crítica permite RCE | supply chain | Alta | Dependency-Check (CVSS ≥ 7) e Trivy (HIGH/CRITICAL corrigível) bloqueando o merge; imagem final Alpine com suporte, `apk upgrade` e usuário não-root (1001); JRE mínima via jlink; versões fixadas, incluindo actions do CI por SHA ([security-pipeline.md](security-pipeline.md)) | 9 | mutação com commons-text 1.9 (CVE-2022-42889) falha o Trivy |
+| E-08 | Console administrativo/actuator exposto | AS, CORE, GW | Média | Actuator só `health`, numa porta de gerenciamento que não é publicada (`MANAGEMENT_SERVER_PORT`); nada de `env`, `heapdump` | 3, 9 | ZAP + teste de rota |
 
 ---
 
@@ -216,6 +216,7 @@ Legenda da coluna **Fase**: número da fase que entrega a mitigação. **Prova**
 | R-RES-08 | `POST /api/members` responde 422 para e-mail sem conta: um ADMIN consegue descobrir se um e-mail existe no sistema | só ADMIN/OWNER autenticado de algum tenant pode perguntar; o fluxo de convite por e-mail (fora de escopo, Q7) resolveria. |
 | R-RES-09 | Eliminação LGPD de conteúdo é por tenant: titular em vários tenants precisa de um pedido em cada | ver [lgpd.md](lgpd.md); orquestração por evento ficaria para uma fila entre auth-server e core |
 | R-RES-10 | Eventos de login e MFA ficam em `security_events` do auth-server, separados da trilha por tenant do core (sem cadeia de hash) | login não pertence a um tenant; unificar exigiria um coletor central de auditoria |
+| R-RES-11 | Spring Boot 3.5 / Spring Framework 6.2 sem correções OSS; 3 CVEs aceitas com expiração (não aplicáveis ao uso atual) | a stack exige Boot 3.x; ver [security-pipeline.md](security-pipeline.md#risco-aceito-spring-framework-62--spring-boot-35). Migração recomendada para Boot 4 |
 | R-RES-06 | Sem recuperação de senha self-service | fora do escopo (Q7); reset é feito pelo OWNER/ADMIN e auditado. |
 
 ## 8. Rastreabilidade: requisito → ameaças

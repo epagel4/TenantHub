@@ -29,6 +29,11 @@ spring:
     max-page-size: 100
     serialization-mode: via-dto
 
+logging:
+  # Logs em JSON (ECS): o encoder escapa CR/LF, então nenhum dado externo forja linhas de log
+  # (CRLF_INJECTION_LOGS, ver config/spotbugs/exclude.xml).
+  structured.format.console: ${LOG_FORMAT:ecs}
+
 management:
   endpoints.web.exposure.include: health
 

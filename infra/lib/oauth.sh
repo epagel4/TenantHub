@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Funções compartilhadas pelos smoke tests. Requer: curl, openssl, python3.
 AS=${AS:-http://localhost:9000}
 DEMO_PASSWORD=${DEMO_PASSWORD:-tenanthub-demo}

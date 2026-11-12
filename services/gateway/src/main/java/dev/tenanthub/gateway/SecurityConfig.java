@@ -51,6 +51,11 @@ class SecurityConfig {
         .oauth2ResourceServer(rs -> rs.jwt(j -> j.jwtDecoder(decoder)))
         .addFilterBefore(apiKeys, SecurityWebFiltersOrder.AUTHENTICATION)
         .cors(Customizer.withDefaults())
+        // a API só devolve JSON: nada a carregar, nada a embutir
+        .headers(
+            h ->
+                h.contentSecurityPolicy(
+                    c -> c.policyDirectives("default-src 'none'; frame-ancestors 'none'")))
         // API stateless com bearer token: sem cookie de sessão, nada para CSRF explorar
         .csrf(ServerHttpSecurity.CsrfSpec::disable)
         .requestCache(ServerHttpSecurity.RequestCacheSpec::disable)

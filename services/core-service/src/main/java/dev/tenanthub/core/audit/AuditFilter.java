@@ -96,7 +96,10 @@ public class AuditFilter extends OncePerRequestFilter {
     } catch (RuntimeException e) {
       // shortcut: a operação já foi commitada; perder o evento é logado em ERROR. Para garantia
       // total, gravar o evento na mesma transação da operação (outbox), como nos webhooks.
-      log.error("falha ao gravar auditoria de {} {}", req.getMethod(), req.getRequestURI(), e);
+      // só a rota mapeada (template do servidor), nunca a URI crua: CRLF no path forjaria linhas de
+      // log
+      log.error(
+          "falha ao gravar auditoria de {}", pattern == null ? "rota não mapeada" : pattern, e);
     }
   }
 

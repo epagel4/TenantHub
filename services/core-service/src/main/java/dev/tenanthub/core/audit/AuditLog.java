@@ -145,12 +145,17 @@ public class AuditLog {
     for (Object[] r : rows) {
       String prev = (String) r[2];
       String hash = (String) r[3];
-      if (!prev.equals(expectedPrev) || !hash.equals(hash(prev, (Entry) r[1]))) {
+      if (!same(prev, expectedPrev) || !same(hash, hash(prev, (Entry) r[1]))) {
         return new Verification(false, rows.size(), (Long) r[0]);
       }
       expectedPrev = hash;
     }
     return new Verification(true, rows.size(), null);
+  }
+
+  private static boolean same(String a, String b) {
+    return MessageDigest.isEqual(
+        a.getBytes(StandardCharsets.US_ASCII), b.getBytes(StandardCharsets.US_ASCII));
   }
 
   static String hash(String prev, Entry e) {

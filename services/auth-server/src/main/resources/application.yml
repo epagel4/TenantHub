@@ -1,5 +1,10 @@
 server:
   port: 9000
+  servlet.session.cookie:
+    same-site: lax
+    http-only: true
+    # true atrás de TLS (produção); o compose local é HTTP (R-RES-01)
+    secure: ${SESSION_COOKIE_SECURE:false}
   error:
     include-stacktrace: never
     include-message: never
@@ -12,6 +17,11 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/authdb}
     username: ${DB_USER:tenanthub}
     password: ${DB_PASSWORD:}
+
+logging:
+  # Logs em JSON (ECS): o encoder escapa CR/LF, então nenhum dado externo forja linhas de log
+  # (CRLF_INJECTION_LOGS, ver config/spotbugs/exclude.xml).
+  structured.format.console: ${LOG_FORMAT:ecs}
 
 management:
   endpoints.web.exposure.include: health

@@ -9,7 +9,6 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.UUID;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ThreadLocalRandom;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
@@ -60,6 +59,7 @@ class WebhookDispatcher {
   private final WebhookProperties props;
   private final Clock clock;
   private final CloseableHttpClient http;
+  private final java.security.SecureRandom jitter = new java.security.SecureRandom();
 
   WebhookDispatcher(
       JdbcTemplate jdbc,
@@ -158,13 +158,12 @@ class WebhookDispatcher {
               now,
               props.retryBase(),
               props.maxAttempts(),
-              ThreadLocalRandom.current().nextDouble())) {
+              jitter.nextDouble())) {
             e.deliveryExhausted(props.disableAfterFailedDeliveries());
             if (!e.isActive()) {
               log.warn(
-                  "webhook {} desativado após {} entregas falhas seguidas",
-                  e.getId(),
-                  e.getConsecutiveFailures());
+                  "webhook desativado após entregas falhas seguidas: {}",
+                  e.getId().toString().replaceAll("[^0-9a-f-]", ""));
             }
           }
         });

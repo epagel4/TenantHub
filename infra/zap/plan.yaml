@@ -1,0 +1,77 @@
+# OWASP ZAP (Automation Framework): DAST contra o ambiente do compose, de dentro da rede interna.
+# Falha (exit 1) se houver alerta de risco ALTO. Relatórios em build/zap/.
+# O token de OWNER entra por replacer configurado na linha de comando (infra/dast.sh).
+env:
+  contexts:
+    - name: api
+      urls: ["http://gateway:8080/api/"]
+      includePaths: ["http://gateway:8080/api/.*"]
+    - name: identity
+      urls: ["http://auth-server:9000/"]
+      includePaths: ["http://auth-server:9000/.*"]
+      excludePaths: ["http://auth-server:9000/logout.*"]
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  # A API não tem páginas para o spider descobrir: as rotas vêm do ApiCatalog
+  - type: requestor
+    requests:
+      - { url: "http://gateway:8080/api/me", method: GET }
+      - { url: "http://gateway:8080/api/projects?page=0&size=20", method: GET }
+      - { url: "http://gateway:8080/api/projects", method: POST, headers: ["Content-Type: application/json"], data: '{"name":"zap","description":"dast"}', responseCode: 201 }
+      - { url: "http://gateway:8080/api/webhooks", method: GET }
+      - { url: "http://gateway:8080/api/webhooks", method: POST, headers: ["Content-Type: application/json"], data: '{"url":"https://example.com/hook","events":["task.created"]}' }
+      - { url: "http://gateway:8080/api/audit-events?size=10", method: GET }
+      - { url: "http://gateway:8080/api/audit-events/verification", method: GET }
+      - { url: "http://gateway:8080/api/privacy/me/export", method: GET }
+      - { url: "http://gateway:8080/api/members", method: GET }
+      - { url: "http://gateway:8080/api/api-keys", method: GET }
+      - { url: "http://gateway:8080/api/account/export", method: GET }
+      - { url: "http://auth-server:9000/.well-known/openid-configuration", method: GET }
+      - { url: "http://auth-server:9000/oauth2/jwks", method: GET }
+
+  - type: spider
+    parameters:
+      context: identity
+      url: "http://auth-server:9000/login"
+      maxDuration: 1
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 2
+
+  # Ativo: injeção (SQLi, XSS, path traversal, command injection...) nos parâmetros e corpos acima.
+  # Curto o bastante para o access token (5 min) não expirar no meio.
+  - type: activeScan
+    parameters:
+      context: api
+      maxScanDurationInMins: 3
+      maxRuleDurationInMins: 1
+  - type: activeScan
+    parameters:
+      context: identity
+      maxScanDurationInMins: 2
+      maxRuleDurationInMins: 1
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 1
+
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: /zap/wrk/out
+      reportFile: zap-report.html
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk/out
+      reportFile: zap-report.json
+
+  - type: exitStatus
+    parameters:
+      errorLevel: High
+      warnLevel: Medium

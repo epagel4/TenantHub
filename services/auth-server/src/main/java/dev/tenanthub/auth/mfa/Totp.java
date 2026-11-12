@@ -34,7 +34,8 @@ public final class Totp {
               | ((h[offset + 2] & 0xff) << 8)
               | (h[offset + 3] & 0xff);
       int mod = (int) Math.pow(10, digits);
-      return String.format("%0" + digits + "d", binary % mod);
+      String code = Integer.toString(binary % mod);
+      return "0".repeat(digits - code.length()) + code;
     } catch (GeneralSecurityException e) {
       throw new IllegalStateException(e);
     }

@@ -8,6 +8,11 @@ spring:
   # vindo do cliente: o filtro do gateway então anexa apenas o IP real do peer.
   cloud.gateway.server.webflux.trusted-proxies: ".*"
 
+logging:
+  # Logs em JSON (ECS): o encoder escapa CR/LF, então nenhum dado externo forja linhas de log
+  # (CRLF_INJECTION_LOGS, ver config/spotbugs/exclude.xml).
+  structured.format.console: ${LOG_FORMAT:ecs}
+
 management:
   endpoints.web.exposure.include: health
 

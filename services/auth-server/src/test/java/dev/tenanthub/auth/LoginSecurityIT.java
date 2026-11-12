@@ -63,5 +63,10 @@ class LoginSecurityIT extends IntegrationTest {
     assertThat(response.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
     assertThat(response.getHeader("X-Frame-Options")).isEqualTo("DENY");
     assertThat(response.getHeader("Cache-Control")).contains("no-store");
+    assertThat(response.getHeader("Content-Security-Policy"))
+        .contains("default-src 'none'")
+        .contains("frame-ancestors 'none'")
+        .contains("form-action 'self' http://127.0.0.1:5173")
+        .doesNotContain("unsafe-inline");
   }
 }

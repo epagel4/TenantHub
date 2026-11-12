@@ -130,6 +130,14 @@ public class AuthorizationServerConfig {
     return http.build();
   }
 
+  private static String formActionOrigins(List<String> redirectUris) {
+    return redirectUris.stream()
+        .map(java.net.URI::create)
+        .map(u -> u.getScheme() + "://" + u.getAuthority())
+        .distinct()
+        .collect(java.util.stream.Collectors.joining(" "));
+  }
+
   // Só navegação explícita (Accept: text/html) vai para o login; Accept ausente ou curinga recebe
   // 401.
   private static MediaTypeRequestMatcher browser() {
@@ -165,6 +173,17 @@ public class AuthorizationServerConfig {
                     .anyRequest()
                     .authenticated())
         .formLogin(f -> f.successHandler(handlers.success()).failureHandler(handlers.failure()))
+        // CSP das páginas de login/MFA: nenhum script, estilo ou recurso externo. O form-action
+        // lista as
+        // origens das redirect_uris: o Chrome aplica a diretiva também ao redirect final do OAuth2.
+        .headers(
+            h ->
+                h.contentSecurityPolicy(
+                    c ->
+                        c.policyDirectives(
+                            "default-src 'none'; img-src 'self' data:; form-action 'self' "
+                                + formActionOrigins(props.spaRedirectUris())
+                                + "; frame-ancestors 'none'; base-uri 'none'")))
         .securityContext(c -> c.securityContextRepository(LoginHandlers.CONTEXTS))
         .addFilterBefore(
             new LoginRateLimitFilter(props.loginAttemptsPerMinute()),

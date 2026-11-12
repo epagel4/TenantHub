@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Supressões justificadas. Cada <Match> precisa de um comentário dizendo por que não é vulnerabilidade. -->
+<FindBugsFilter>
+  <!--
+    Detectores de INVENTÁRIO do FindSecBugs: marcam toda fonte de entrada não confiável (endpoint
+    Spring, parâmetro, header, user agent), não um uso perigoso dela. O tratamento dessas entradas
+    é verificado pelos detectores de sumidouro (SQLi, XSS, CRLF, SSRF, path traversal...), que
+    continuam ativos, e pelos testes (InputHardeningIT, JwtValidationIT, SsrfGuardTest, AuditIT).
+  -->
+  <Match>
+    <Bug pattern="SPRING_ENDPOINT,SERVLET_PARAMETER,SERVLET_HEADER,SERVLET_HEADER_USER_AGENT"/>
+  </Match>
+  <!--
+    CRLF em log: os três serviços logam em JSON (logging.structured.format.console=ecs). O encoder
+    escapa \r e \n dentro dos valores, então uma entrada maliciosa não forja uma linha nova. Os
+    pontos que logavam dado externo cru (URI, mensagem de exceção de rede) também foram trocados
+    por valores do servidor.
+  -->
+  <Match>
+    <Bug pattern="CRLF_INJECTION_LOGS"/>
+  </Match>
+</FindBugsFilter>

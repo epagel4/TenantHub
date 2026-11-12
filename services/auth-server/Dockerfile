@@ -10,7 +10,9 @@ RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
 RUN jlink --add-modules java.base,java.desktop,java.instrument,java.logging,java.management,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.security.sasl,java.sql,java.transaction.xa,java.xml,jdk.crypto.ec,jdk.management,jdk.naming.dns,jdk.unsupported,jdk.zipfs \
       --strip-debug --no-man-pages --no-header-files --compress=zip-6 --output /jre
 
-FROM alpine:3.20
+# Runtime: Alpine com suporte ativo; apk upgrade traz correções publicadas depois da tag (Trivy).
+FROM alpine:3.22.7
+RUN apk upgrade --no-cache
 RUN addgroup -S -g 1001 app && adduser -S -u 1001 -G app app
 ENV JAVA_HOME=/opt/jre PATH=/opt/jre/bin:$PATH
 COPY --from=build /jre /opt/jre

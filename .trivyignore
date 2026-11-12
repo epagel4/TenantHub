@@ -1,0 +1,15 @@
+# Vulnerabilidades aceitas no scan de imagem (Trivy). Cada linha: ID + exp:<data>. Depois da data o
+# Trivy volta a reportar e o pipeline falha, obrigando a reavaliar. Aceito em 2026-11-12, na Fase 9.
+#
+# Spring Framework 6.2.19: a correção só existe na 7.0.9 (Spring Boot 4). A stack do projeto exige
+# Spring Boot 3.x, cuja linha OSS não recebe mais esses patches. As três CVEs dependem de recursos
+# que o TenantHub não usa, conferido no código:
+#
+# XsltView + mapeamento "/**" com view implícita → SSRF/RCE. Não há nenhuma View: só @RestController
+# (JSON) e duas páginas HTML geradas em código no auth-server (login padrão do Spring e /mfa).
+CVE-2026-47884 exp:2027-02-12
+# SSE com view fragments → corrupção do stream. Nenhum endpoint SSE nem view fragment.
+CVE-2026-47890 exp:2027-02-12
+# Endpoints funcionais do WebFlux rodando sob DispatcherServlet → bypass de predicado de header.
+# O gateway é WebFlux puro (Netty), sem RouterFunction; o core e o auth-server são MVC sem WebFlux.
+CVE-2026-47892 exp:2027-02-12

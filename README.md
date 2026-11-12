@@ -10,7 +10,7 @@ Plataforma SaaS B2B multi-tenant de gestão de projetos. É um portfólio cujo f
 | `libs/policy` | Motor de políticas ABAC, sem dependências |
 | `libs/crypto` | AES-256-GCM (segredos TOTP, chaves de assinatura, segredos de webhook) |
 
-Documentação: [modelo de ameaças](docs/threat-model.md) · [fluxos OAuth2](docs/oauth-flows.md) · [webhooks](docs/webhooks.md) · [LGPD](docs/lgpd.md) · [ADRs](docs/adr/)
+Documentação: [pipeline de segurança](docs/security-pipeline.md) · [modelo de ameaças](docs/threat-model.md) · [fluxos OAuth2](docs/oauth-flows.md) · [webhooks](docs/webhooks.md) · [LGPD](docs/lgpd.md) · [ADRs](docs/adr/)
 
 ## Como rodar
 
@@ -18,6 +18,7 @@ Documentação: [modelo de ameaças](docs/threat-model.md) · [fluxos OAuth2](do
 docker compose up -d --build --wait
 infra/smoke-auth.sh && infra/smoke-core.sh && infra/smoke-gateway.sh && infra/smoke-governance.sh
 ./gradlew build   # testes (Testcontainers; Docker precisa estar rodando)
+./ci.sh           # pipeline completo local: testes, SAST, SCA, Trivy, smoke tests e DAST
 ```
 
 ## Matriz de autorização

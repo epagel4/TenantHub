@@ -21,7 +21,7 @@ status=$(curl -sS -o /dev/null -w '%{http_code}' -H "X-API-Key: th_live_aaaaaaaa
 [ "$status" = 401 ] && ok "API key inválida → 401"
 
 last=0
-for i in $(seq 1 61); do last=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $carol" "$GW/api/projects"); done
+for _ in $(seq 1 61); do last=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $carol" "$GW/api/projects"); done
 [ "$last" = 429 ] && ok "plano Free (globex, 60/min): 61ª requisição → 429"
 
 curl -s -o /dev/null --max-time 2 http://localhost:8080/api/projects && { echo "✘ core-service exposto no host"; exit 1; } || ok "core-service não é acessível fora da rede interna"

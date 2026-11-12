@@ -6,6 +6,8 @@ server:
 
 spring:
   application.name: auth-server
+  mvc.problemdetails.enabled: true
+  jackson.deserialization.fail-on-unknown-properties: true
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/authdb}
     username: ${DB_USER:tenanthub}

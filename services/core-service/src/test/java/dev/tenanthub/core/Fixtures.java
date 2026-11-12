@@ -24,7 +24,7 @@ public class Fixtures {
   public record TenantData(
       UUID tenant, String marker, UUID project, UUID task, UUID comment, UUID attachment) {
     public Map<String, Object> ids() {
-      return Map.of("project", project, "task", task, "attachment", attachment);
+      return Map.of("project", project, "task", task, "comment", comment, "attachment", attachment);
     }
   }
 

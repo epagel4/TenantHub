@@ -18,3 +18,11 @@ rt2=$(curl -fsS -d grant_type=refresh_token -d client_id=tenanthub-spa -d "refre
 [ "$rt2" != "$rt1" ] && ok "refresh: token rotacionado"
 status=$(curl -sS -o /dev/null -w '%{http_code}' -d grant_type=refresh_token -d client_id=tenanthub-spa -d "refresh_token=$rt1" "$AS/oauth2/token")
 [ "$status" = 400 ] && ok "refresh: token antigo rejeitado (400)"
+
+# API de membros (o auth-server é resource server da própria API)
+alice=$(echo "$tokens" | field access_token)
+curl -fsS -H "Authorization: Bearer $alice" "$AS/api/members" | grep -q bob@acme.test && ok "membros: OWNER lista os membros do acme"
+bob=$(user_tokens bob@acme.test acme | field access_token)
+status=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $bob" -H 'Content-Type: application/json' \
+  -d '{"email":"carol@globex.test","role":"VIEWER"}' "$AS/api/members")
+[ "$status" = 403 ] && ok "membros: MEMBER não adiciona membro (403)"

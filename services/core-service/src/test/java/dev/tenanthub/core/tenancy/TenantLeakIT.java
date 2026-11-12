@@ -144,7 +144,9 @@ class TenantLeakIT extends IntegrationTest {
                     assertThat(t.getTitle()).isEqualTo(v.marker());
                     assertThat(t.getStatus()).isEqualTo(Task.Status.OPEN);
                   });
-          assertThat(comments.findById(v.comment())).isPresent();
+          assertThat(comments.findById(v.comment()))
+              .get()
+              .satisfies(c -> assertThat(c.getBody()).isEqualTo(v.marker()));
           assertThat(attachments.findById(v.attachment())).isPresent();
           assertThat(
                   comments.findByTaskId(

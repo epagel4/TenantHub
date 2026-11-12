@@ -1,0 +1,59 @@
+# TenantHub
+
+Plataforma SaaS B2B multi-tenant de gestão de projetos. É um portfólio cujo foco é **segurança, isolamento e governança**, e não a quantidade de features.
+
+| Serviço | Papel |
+|---|---|
+| `services/auth-server` | Spring Authorization Server: OAuth2/OIDC, JWT RS256 com JWKS rotativo e API de membros |
+| `services/core-service` | Resource server: projetos, tarefas, comentários e anexos, com RBAC + ABAC e isolamento por RLS |
+| `libs/policy` | Motor de políticas ABAC, sem dependências |
+
+Documentação: [modelo de ameaças](docs/threat-model.md) · [fluxos OAuth2](docs/oauth-flows.md) · [ADRs](docs/adr/)
+
+## Como rodar
+
+```bash
+docker compose up -d --build --wait
+infra/smoke-auth.sh && infra/smoke-core.sh
+./gradlew build   # testes (Testcontainers; Docker precisa estar rodando)
+```
+
+## Matriz de autorização
+
+A tabela é **gerada a partir do código e validada por teste**: o `AuthorizationMatrixDocTest` falha se ela divergir dos papéis, dos escopos, das políticas ABAC ou do catálogo de endpoints. Legenda: ✅ permitido · — negado · *autor, < 24 h* = só quem criou o recurso, nas primeiras 24 horas.
+
+### core-service
+
+<!-- authz-matrix:core:start -->
+| Ação | Endpoints | VIEWER | MEMBER | ADMIN | OWNER | Integração `projects:read` | Integração `projects:write` |
+|---|---|---|---|---|---|---|---|
+| `PROJECT_READ` | `GET /api/projects`<br>`GET /api/projects/{project}` | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| `PROJECT_CREATE` | `POST /api/projects` | — | — | ✅ | ✅ | — | ✅ |
+| `PROJECT_UPDATE` | `PUT /api/projects/{project}` | — | — | ✅ | ✅ | — | ✅ |
+| `PROJECT_DELETE` | `DELETE /api/projects/{project}` | — | — | — | ✅ | — | — |
+| `TASK_READ` | `GET /api/projects/{project}/tasks`<br>`GET /api/tasks/{task}` | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| `TASK_CREATE` | `POST /api/projects/{project}/tasks` | — | ✅ | ✅ | ✅ | — | ✅ |
+| `TASK_UPDATE` | `PUT /api/tasks/{task}` | — | ✅ | ✅ | ✅ | — | ✅ |
+| `TASK_DELETE` | `DELETE /api/tasks/{task}` | — | — | ✅ | ✅ | — | — |
+| `COMMENT_READ` | `GET /api/tasks/{task}/comments` | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| `COMMENT_CREATE` | `POST /api/tasks/{task}/comments` | — | ✅ | ✅ | ✅ | — | ✅ |
+| `COMMENT_UPDATE` | `PUT /api/comments/{comment}` | — | autor, < 24 h | autor, < 24 h | autor, < 24 h | — | — |
+| `COMMENT_DELETE` | `DELETE /api/comments/{comment}` | — | autor, < 24 h | ✅ | ✅ | — | — |
+| `COMMENT_MODERATE` | (atributo de política) | — | — | ✅ | ✅ | — | — |
+| `ATTACHMENT_READ` | `GET /api/tasks/{task}/attachments`<br>`GET /api/attachments/{attachment}/download` | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| `ATTACHMENT_CREATE` | `POST /api/tasks/{task}/attachments` | — | ✅ | ✅ | ✅ | — | ✅ |
+| `ATTACHMENT_DELETE` | `DELETE /api/attachments/{attachment}` | — | — | ✅ | ✅ | — | — |
+<!-- authz-matrix:core:end -->
+
+### auth-server (membros do tenant)
+
+<!-- authz-matrix:members:start -->
+| Ação | Endpoint | OWNER | ADMIN | MEMBER | VIEWER |
+|---|---|---|---|---|---|
+| `MEMBER_READ` | `GET /api/members` | ✅ | ✅ | ✅ | ✅ |
+| `MEMBER_ADD` | `POST /api/members` | ✅ | só MEMBER/VIEWER | — | — |
+| `MEMBER_UPDATE_ROLE` | `PUT /api/members/{userId}` | ✅, sem deixar o tenant sem OWNER | só MEMBER/VIEWER | — | — |
+| `MEMBER_REMOVE` | `DELETE /api/members/{userId}` | ✅, sem deixar o tenant sem OWNER | só MEMBER/VIEWER | — | — |
+
+Integrações (client_credentials) não gerenciam membros.
+<!-- authz-matrix:members:end -->

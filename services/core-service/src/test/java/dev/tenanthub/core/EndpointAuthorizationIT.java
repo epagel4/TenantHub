@@ -1,13 +1,18 @@
 package dev.tenanthub.core;
 
 import static dev.tenanthub.core.TestTokens.ACME;
+import static dev.tenanthub.core.security.TenantPrincipal.Kind.CLIENT;
+import static dev.tenanthub.core.security.TenantPrincipal.Kind.USER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 import dev.tenanthub.core.ApiCatalog.Endpoint;
+import dev.tenanthub.core.security.AccessPolicies;
 import dev.tenanthub.core.security.Action;
 import dev.tenanthub.core.security.ClientScope;
 import dev.tenanthub.core.security.Role;
+import dev.tenanthub.core.security.TenantPrincipal;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Set;
@@ -37,7 +42,7 @@ class EndpointAuthorizationIT extends IntegrationTest {
   @Qualifier("requestMappingHandlerMapping")
   RequestMappingHandlerMapping mapping;
 
-  record Caller(Supplier<String> token, Set<Action> allowed) {}
+  record Caller(Supplier<String> token, Set<Action> allowed, TenantPrincipal.Kind kind) {}
 
   static Stream<Named<Caller>> callers() {
     Stream<Named<Caller>> roles =
@@ -45,23 +50,31 @@ class EndpointAuthorizationIT extends IntegrationTest {
             .map(
                 r ->
                     Named.of(
-                        r.name(), new Caller(() -> TestTokens.user(ACME, r.name()), r.actions())));
+                        r.name(),
+                        new Caller(() -> TestTokens.user(ACME, r.name()), r.actions(), USER)));
     return Stream.concat(
         roles,
         Stream.of(
             Named.of(
                 "client projects:read",
                 new Caller(
-                    () -> TestTokens.client(ACME, "projects:read"), ClientScope.READ.actions())),
+                    () -> TestTokens.client(ACME, "projects:read"),
+                    ClientScope.READ.actions(),
+                    CLIENT)),
             Named.of(
                 "client projects:write",
                 new Caller(
-                    () -> TestTokens.client(ACME, "projects:write"), ClientScope.WRITE.actions())),
-            Named.of("client sem escopo", new Caller(() -> TestTokens.client(ACME), Set.of())),
+                    () -> TestTokens.client(ACME, "projects:write"),
+                    ClientScope.WRITE.actions(),
+                    CLIENT)),
+            Named.of(
+                "client sem escopo", new Caller(() -> TestTokens.client(ACME), Set.of(), CLIENT)),
             Named.of(
                 "papel desconhecido",
                 new Caller(
-                    () -> TestTokens.user(ACME, "SUPERADMIN"), EnumSet.noneOf(Action.class)))));
+                    () -> TestTokens.user(ACME, "SUPERADMIN"),
+                    EnumSet.noneOf(Action.class),
+                    USER))));
   }
 
   static Stream<Arguments> matrix() {
@@ -84,7 +97,17 @@ class EndpointAuthorizationIT extends IntegrationTest {
     }
     int status = mvc.perform(req).andReturn().getResponse().getStatus();
 
-    boolean allowed = endpoint.action() == null || caller.allowed().contains(endpoint.action());
+    // RBAC + ABAC: o comentário do fixture é de outro autor ("seed") e acabou de ser criado
+    var principal = new TenantPrincipal(ACME, "caller", caller.kind(), caller.allowed());
+    boolean allowed =
+        endpoint.action() == null
+            || AccessPolicies.ENGINE
+                .decide(
+                    caller.allowed().contains(endpoint.action()),
+                    endpoint.action(),
+                    new AccessPolicies.ResourceAccess(
+                        principal, "seed", Instant.now(), Instant.now()))
+                .permitted();
     if (allowed) {
       assertThat(status).as("permitido").isBetween(200, 299);
     } else {

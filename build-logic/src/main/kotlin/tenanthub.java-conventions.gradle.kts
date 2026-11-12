@@ -20,7 +20,13 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-parameters", "-Xlint:unchecked,deprecation"))
 }
 
-tasks.withType<Test>().configureEach { useJUnitPlatform() }
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+    // Testes que validam documentação (matriz de autorização do README) leem arquivos da raiz.
+    systemProperty("tenanthub.repoRoot", rootDir.absolutePath)
+    // -Dtenanthub.updateDocs=true regenera a matriz do README em vez de só validar
+    systemProperty("tenanthub.updateDocs", providers.systemProperty("tenanthub.updateDocs").getOrElse("false"))
+}
 
 spotless {
     java {

@@ -14,7 +14,8 @@ import java.util.Map;
 public final class ApiCatalog {
 
   /**
-   * {@code action == null}: qualquer token válido. Placeholders: {project}, {task}, {attachment}.
+   * {@code action == null}: qualquer token válido. Placeholders: {project}, {task}, {comment},
+   * {attachment}.
    */
   public record Endpoint(String method, String path, Action action, String body) {
     public String uri(Map<String, Object> ids) {
@@ -48,6 +49,8 @@ public final class ApiCatalog {
           new Endpoint("DELETE", "/api/tasks/{task}", TASK_DELETE, null),
           new Endpoint("GET", "/api/tasks/{task}/comments", COMMENT_READ, null),
           new Endpoint("POST", "/api/tasks/{task}/comments", COMMENT_CREATE, "{\"body\":\"oi\"}"),
+          new Endpoint("PUT", "/api/comments/{comment}", COMMENT_UPDATE, "{\"body\":\"editado\"}"),
+          new Endpoint("DELETE", "/api/comments/{comment}", COMMENT_DELETE, null),
           new Endpoint("GET", "/api/tasks/{task}/attachments", ATTACHMENT_READ, null),
           new Endpoint(
               "POST",

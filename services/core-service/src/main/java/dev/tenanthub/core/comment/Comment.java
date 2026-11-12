@@ -9,7 +9,6 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.TenantId;
 
-/** Edição e exclusão de comentário entram na Fase 5 junto com a regra ABAC (autor, 24 h). */
 @Entity
 @Table(name = "comments")
 public class Comment {
@@ -32,6 +31,9 @@ public class Comment {
   @Column(name = "created_at", updatable = false)
   private Instant createdAt;
 
+  @Column(name = "edited_at")
+  private Instant editedAt;
+
   @Version private Long version;
 
   protected Comment() {}
@@ -42,6 +44,11 @@ public class Comment {
     this.authorId = authorId;
     this.body = body;
     this.createdAt = now;
+  }
+
+  void edit(String body, Instant now) {
+    this.body = body;
+    this.editedAt = now;
   }
 
   public UUID getId() {
@@ -62,5 +69,9 @@ public class Comment {
 
   public Instant getCreatedAt() {
     return createdAt;
+  }
+
+  public Instant getEditedAt() {
+    return editedAt;
   }
 }

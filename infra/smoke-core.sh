@@ -26,6 +26,10 @@ expect 200 "$m2m_read" GET "/api/projects/$project" >/dev/null && ok "integraç�
 expect 403 "$m2m_read" POST /api/projects '{"name":"x"}' >/dev/null && ok "integração projects:read não cria (403)"
 expect 404 "$carol" GET "/api/projects/$project" >/dev/null && ok "OWNER do globex não enxerga projeto do acme (404)"
 expect 401 "forjado" GET /api/me >/dev/null && ok "token inválido → 401"
+comment=$(expect 201 "$bob_acme" POST "/api/tasks/$(expect 201 "$alice" POST "/api/projects/$project/tasks" '{"title":"ABAC"}' | field id)/comments" '{"body":"oi"}' | field id)
+expect 200 "$bob_acme" PUT "/api/comments/$comment" '{"body":"corrigido"}' >/dev/null && ok "ABAC: autor edita o próprio comentário"
+expect 403 "$alice" PUT "/api/comments/$comment" '{"body":"x"}' >/dev/null && ok "ABAC: OWNER não edita comentário alheio (403)"
+expect 204 "$alice" DELETE "/api/comments/$comment" >/dev/null && ok "ABAC: OWNER modera (apaga) comentário alheio"
 expect 204 "$alice" DELETE "/api/projects/$project" >/dev/null && ok "OWNER alice apaga o projeto"
 
 # Anexo: metadados na API, bytes direto no S3 por URL pré-assinada (assinada para o endereço público)

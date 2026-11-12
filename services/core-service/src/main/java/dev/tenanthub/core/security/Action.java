@@ -15,6 +15,12 @@ public enum Action {
   TASK_DELETE,
   COMMENT_READ,
   COMMENT_CREATE,
+  /** Restrita por ABAC: autor, nas primeiras 24 h. */
+  COMMENT_UPDATE,
+  /** Restrita por ABAC: autor nas primeiras 24 h, ou quem tem COMMENT_MODERATE. */
+  COMMENT_DELETE,
+  /** Não protege endpoint: é atributo usado pela política de exclusão de comentários. */
+  COMMENT_MODERATE,
   ATTACHMENT_READ,
   ATTACHMENT_CREATE,
   ATTACHMENT_DELETE

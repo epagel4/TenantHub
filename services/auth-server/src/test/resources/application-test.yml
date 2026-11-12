@@ -1,0 +1,8 @@
+tenanthub:
+  issuer: http://auth.tenanthub.test
+  # KEK fixa, só para testes
+  kek: dGVzdC1rZWstb25seS1mb3ItdGVzdHMtMzJieXRlcyE=
+  demo-seed:
+    enabled: true
+    password: correct-horse-battery
+    m2m-secret: m2m-test-secret

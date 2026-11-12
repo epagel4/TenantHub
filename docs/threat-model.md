@@ -89,8 +89,8 @@ flowchart LR
 |---|---|---|---|
 | A1 | Dados de projeto/tarefa/comentário/anexo de cada tenant | Confidencial (dados de cliente) | coredb, MinIO |
 | A2 | Credenciais de usuário (hash de senha, segredo TOTP, códigos de recuperação) | Restrito | authdb |
-| A3 | Chave privada de assinatura de JWT | Restrito (comprometimento = comprometimento total) | auth-server (keystore montado) |
-| A4 | Refresh tokens, códigos de autorização | Restrito | authdb (só hash) |
+| A3 | Chave privada de assinatura de JWT | Restrito (comprometimento = comprometimento total) | authdb, tabela `signing_keys`, cifrada com AES-256-GCM sob a KEK `TENANTHUB_KEK` |
+| A4 | Refresh tokens, códigos de autorização | Restrito | authdb (em claro no `JdbcOAuth2AuthorizationService` até a Fase 6, que passa a guardar só hash) |
 | A5 | API keys e segredos de cliente OAuth | Restrito | authdb / coredb (só hash) |
 | A6 | Segredos de assinatura de webhook | Restrito | coredb (cifrado) |
 | A7 | Log de auditoria | Integridade crítica | coredb (append-only) |
@@ -126,7 +126,7 @@ Legenda da coluna **Fase**: número da fase que entrega a mitigação. **Prova**
 | S-06 | Terceiro forja webhook para o endpoint do cliente; replay de webhook antigo | TB5 | Média | Assinatura `HMAC-SHA256(segredo, timestamp + "." + corpo)` no header; timestamp no header com tolerância documentada (5 min); id de entrega único para dedupe | 8 | teste de verificação de assinatura com vetores conhecidos |
 | S-07 | Cliente envia `X-Tenant-Id`, `X-User-Id` ou `X-Forwarded-*` forjados | TB2/TB3 | Alta | Gateway remove todos os headers internos recebidos de fora; core-service **ignora** headers de identidade e deriva tenant/usuário só do JWT validado; core não exposto fora da rede interna | 3, 7 | teste: requisição com `X-Tenant-Id` de outro tenant continua restrita ao `tid` do token |
 | S-08 | Segredo de cliente M2M vazado | fluxo 2 | Média | Segredo armazenado com hash; escopos restritos por cliente; cliente vinculado a um tenant; rotação de segredo sem downtime (dois segredos ativos) | 2 | teste de client_credentials com segredo errado / escopo não concedido |
-| S-09 | Comprometimento da chave de assinatura | A3 | Alta (impacto) | Chave fora do código, montada em runtime; rotação via JWKS com período de sobreposição (chave nova assina, antiga só verifica até expirar o último token); `kid` em todo token; procedimento de rotação de emergência documentado | 2 | teste: token assinado pela chave antiga continua válido durante a sobreposição e falha após a remoção |
+| S-09 | Comprometimento da chave de assinatura | A3 | Alta (impacto) | Chave gerada pelo próprio serviço e guardada cifrada (AES-256-GCM, AAD = kid) sob uma KEK que vem do ambiente; rotação via JWKS com período de sobreposição (chave nova assina, antiga só verifica até expirar o último token); `kid` em todo token; procedimento de rotação de emergência documentado | 2 | teste: token assinado pela chave antiga continua válido durante a sobreposição e falha após a remoção |
 | S-10 | Bypass ou força bruta de MFA | auth-server | Alta | TOTP RFC 6238 (30 s, 6 dígitos, janela ±1); limite de tentativas no passo de MFA; rejeitar reuso do mesmo código no mesmo time-step; códigos de recuperação com hash, uso único; sessão parcial (senha ok, MFA pendente) não emite token | 6 | testes com vetores do RFC 6238; reuso de código; código de recuperação usado duas vezes |
 | S-11 | Session fixation / CSRF no formulário de login e consentimento | auth-server | Média | Novo ID de sessão após autenticação; token CSRF nos formulários; cookies `HttpOnly`, `Secure`, `SameSite=Lax` | 2 | teste: ID de sessão muda após login; POST de login sem CSRF → 403 |
 
@@ -208,7 +208,7 @@ Legenda da coluna **Fase**: número da fase que entrega a mitigação. **Prova**
 | ID | Risco | Motivo da aceitação |
 |---|---|---|
 | R-RES-01 | HTTP sem TLS no ambiente `docker compose` | ambiente local de portfólio; produção pressupõe TLS terminado no balanceador (P1). O ZAP vai apontar isso e o achado será marcado como aceito com justificativa. |
-| R-RES-02 | Chave de assinatura em arquivo montado, não em HSM/KMS | sem nuvem no escopo; a interface de `KeySource` permite trocar por KMS. |
+| R-RES-02 | Chave de assinatura cifrada no banco sob uma KEK de variável de ambiente, não em HSM/KMS | sem nuvem no escopo; trocar a KEK por envelope encryption num KMS muda só a classe `Aead`. |
 | R-RES-03 | Access token JWT não pode ser revogado antes de expirar | TTL curto (5 min); revogação de família corta o refresh. Introspecção a cada request foi descartada por custo. |
 | R-RES-04 | DBA com superuser consegue apagar a tabela de auditoria inteira | a cadeia de hash detecta alteração, não impede destruição; exportação externa (WORM) ficaria para produção. |
 | R-RES-05 | Arquivos enviados não passam por antivírus | fora do foco; o download como `attachment` com `nosniff` reduz o impacto. |

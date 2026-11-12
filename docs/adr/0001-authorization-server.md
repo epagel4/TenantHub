@@ -30,7 +30,8 @@ O projeto é um portfólio de backend sênior focado em segurança. Parte do val
 
 - **Detecção de reuso com revogação de família.** Com `reuseRefreshTokens(false)` o SAS emite um refresh novo a cada uso e o antigo deixa de ser encontrado. O reuso resulta só em `invalid_grant`: ninguém detecta nada e o token novo, que pode estar com o atacante, continua válido. Vamos guardar o hash de cada refresh consumido ligado a um `family_id`. Se um token consumido aparecer de novo, todas as autorizações da família são removidas e um evento `TOKEN_REUSE_DETECTED` é auditado.
 - **MFA.** O Spring Security 6 não tem MFA nativo (só chega no 7, fora da stack obrigatória). Será um passo de autenticação parcial: senha ok gera uma sessão com `MFA_PENDING`, que não consegue concluir `/oauth2/authorize`.
-- **Rotação de chaves.** `JWKSource` com chave ativa e chaves anteriores só para verificação, mais um job/endpoint administrativo de rotação.
+- **Refresh token para cliente público.** O SAS não emite refresh token para clientes `none` (regra do `OAuth2RefreshTokenGenerator`) e não autentica esses clientes no grant `refresh_token`. Por isso há um gerador próprio e um conversor + provider (`PublicClientRefreshTokenAuthentication`). A emissão é segura porque o refresh é rotativo e, na Fase 6, o reuso passa a ser detectado (RFC 9700 §4.14.2).
+- **Rotação de chaves.** As chaves ficam em `signing_keys`, cifradas com uma KEK. O `JwtEncoder` usa só a ACTIVE e o JWKS publica a ACTIVE e as RETIRED. Um job agendado faz a rotação, serializado entre instâncias por advisory lock.
 
 ### B. Keycloak
 

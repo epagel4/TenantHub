@@ -1,0 +1,46 @@
+name: tenanthub
+
+# Valores padrão abaixo são SÓ para desenvolvimento local; sobrescreva via .env.
+# Apenas auth-server (e, nas próximas fases, o gateway) publicam porta no host (premissa P2).
+x-dev-secrets: &dev-secrets
+  DB_USER: tenanthub
+  DB_PASSWORD: ${POSTGRES_PASSWORD:-tenanthub-dev}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: tenanthub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tenanthub-dev}
+      POSTGRES_DB: authdb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tenanthub -d authdb"]
+      interval: 5s
+      retries: 10
+
+  auth-server:
+    build:
+      context: .
+      dockerfile: services/auth-server/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *dev-secrets
+      DB_URL: jdbc:postgresql://postgres:5432/authdb
+      ISSUER: http://localhost:9000
+      TENANTHUB_KEK: ${TENANTHUB_KEK:-ZGV2LW9ubHkta2VrLWNoYW5nZS1tZS0zMi1ieXRlcyE=}
+      DEMO_SEED: "true"
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-tenanthub-demo}
+      DEMO_M2M_SECRET: ${DEMO_M2M_SECRET:-acme-integration-dev-secret}
+    ports:
+      - "9000:9000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9000/actuator/health | grep -q UP"]
+      interval: 5s
+      retries: 30
+
+volumes:
+  pgdata:

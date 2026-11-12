@@ -1,0 +1,32 @@
+server:
+  port: 9000
+  error:
+    include-stacktrace: never
+    include-message: never
+
+spring:
+  application.name: auth-server
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/authdb}
+    username: ${DB_USER:tenanthub}
+    password: ${DB_PASSWORD:}
+
+management:
+  endpoints.web.exposure.include: health
+
+tenanthub:
+  # Fixo por configuração: nunca derivado do Host da requisição (ameaça S-03).
+  issuer: ${ISSUER:http://localhost:9000}
+  audience: tenanthub-api
+  # 32 bytes em Base64. Sem valor padrão de propósito: sem KEK o serviço não sobe.
+  kek: ${TENANTHUB_KEK}
+  keys:
+    rotation-interval: P30D
+    # Tempo que uma chave aposentada continua no JWKS. Precisa ser maior que o TTL do maior token assinado.
+    retention: P1D
+    check-interval: PT1H
+  spa-redirect-uris: ${SPA_REDIRECT_URIS:http://127.0.0.1:5173/callback}
+  demo-seed:
+    enabled: ${DEMO_SEED:false}
+    password: ${DEMO_PASSWORD:}
+    m2m-secret: ${DEMO_M2M_SECRET:}

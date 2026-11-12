@@ -1,7 +1,7 @@
 # Fluxos OAuth2 / OIDC do auth-server
 
 Diagramas de cada fluxo implementado. Os IDs entre parênteses são ameaças de [threat-model.md](threat-model.md).
-Para reproduzir os fluxos contra o compose: `infra/smoke-auth.sh`.
+Para reproduzir os fluxos contra o compose: `infra/smoke-auth.sh`, ou no browser pela SPA de demonstração em <http://127.0.0.1:5173> (`demo/`).
 
 Toda autorização é guardada com os valores de token só como `h1:` + SHA-256 (`HashingAuthorizationService`).
 

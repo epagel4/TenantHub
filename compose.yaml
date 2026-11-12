@@ -137,6 +137,15 @@ services:
       interval: 5s
       retries: 30
 
+  # SPA estática de demonstração (Q5): o fluxo PKCE no browser. Só em 127.0.0.1, a origem registrada.
+  demo-spa:
+    image: nginx:1.31.7-alpine
+    volumes:
+      - ./demo:/usr/share/nginx/html:ro
+      - ./demo/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:5173:80"
+
 volumes:
   pgdata:
   s3data:

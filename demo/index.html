@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TenantHub · demo PKCE</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>TenantHub <small>SPA de demonstração</small></h1>
+    <p class="muted">Cliente público <code>tenanthub-spa</code>: Authorization Code + PKCE (S256), tokens só em memória, refresh rotativo.</p>
+
+    <section id="login">
+      <label>Tenant
+        <select id="tenant"><option value="acme">acme (PRO)</option><option value="globex">globex (FREE)</option></select>
+      </label>
+      <button id="signin">Entrar</button>
+      <p class="muted">Usuários de demo: <code>alice@acme.test</code> (OWNER), <code>bob@acme.test</code> (MEMBER no acme, VIEWER no globex), <code>carol@globex.test</code>. Senha: <code>tenanthub-demo</code>.</p>
+    </section>
+
+    <section id="session" hidden>
+      <h2>Token</h2>
+      <pre id="claims"></pre>
+      <div class="actions">
+        <button data-call="GET /api/me">GET /api/me</button>
+        <button data-call="GET /api/projects">Listar projetos</button>
+        <button data-call="POST /api/projects">Criar projeto</button>
+        <button data-call="GET /api/audit-events?size=5">Auditoria (ADMIN+)</button>
+        <button id="refresh">Rotacionar refresh token</button>
+        <button id="reuse">Reusar refresh antigo (ataque)</button>
+        <button id="signout">Sair</button>
+      </div>
+      <h2>Resposta</h2>
+      <pre id="out"></pre>
+    </section>
+  </main>
+</body>
+</html>

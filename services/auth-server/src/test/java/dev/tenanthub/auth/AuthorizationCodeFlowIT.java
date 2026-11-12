@@ -154,4 +154,28 @@ class AuthorizationCodeFlowIT extends IntegrationTest {
     assertThat(config.get("jwks_uri").asText()).isEqualTo(ISSUER + "/oauth2/jwks");
     assertThat(config.get("code_challenge_methods_supported").toString()).isEqualTo("[\"S256\"]");
   }
+
+  @Test
+  void tokenEndpointAcceptsCrossOriginCallsOnlyFromRegisteredSpaOrigins() throws Exception {
+    var allowed =
+        mvc.perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options(
+                        "/oauth2/token")
+                    .header("Origin", "http://127.0.0.1:5173")
+                    .header("Access-Control-Request-Method", "POST"))
+            .andReturn()
+            .getResponse();
+    assertThat(allowed.getHeader("Access-Control-Allow-Origin")).isEqualTo("http://127.0.0.1:5173");
+    assertThat(allowed.getHeader("Access-Control-Allow-Credentials")).isNull();
+    var denied =
+        mvc.perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options(
+                        "/oauth2/token")
+                    .header("Origin", "https://evil.test")
+                    .header("Access-Control-Request-Method", "POST"))
+            .andReturn()
+            .getResponse();
+    assertThat(denied.getStatus()).isEqualTo(403);
+    assertThat(denied.getHeader("Access-Control-Allow-Origin")).isNull();
+  }
 }

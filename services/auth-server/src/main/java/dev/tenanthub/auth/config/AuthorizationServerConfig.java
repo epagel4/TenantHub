@@ -77,7 +77,8 @@ public class AuthorizationServerConfig {
       SecurityEvents events,
       Clock clock,
       ApiKeys apiKeys,
-      OAuth2TokenGenerator<?> tokenGenerator)
+      OAuth2TokenGenerator<?> tokenGenerator,
+      AuthProperties props)
       throws Exception {
     var as = OAuth2AuthorizationServerConfigurer.authorizationServer();
     http.securityMatcher(as.getEndpointsMatcher())
@@ -111,6 +112,9 @@ public class AuthorizationServerConfig {
                                             new PublicClientRefreshTokenAuthentication.Provider(
                                                 clients)))))
         .authorizeHttpRequests(a -> a.anyRequest().authenticated())
+        // A SPA troca o code e renova tokens direto do browser: CORS só para as origens das
+        // redirect_uris
+        .cors(c -> c.configurationSource(spaCors(props)))
         .exceptionHandling(
             e ->
                 e.defaultAuthenticationEntryPointFor(
@@ -128,6 +132,18 @@ public class AuthorizationServerConfig {
         // /userinfo é protegido pelo próprio access token
         .oauth2ResourceServer(rs -> rs.jwt(Customizer.withDefaults()));
     return http.build();
+  }
+
+  private static org.springframework.web.cors.CorsConfigurationSource spaCors(
+      AuthProperties props) {
+    var c = new org.springframework.web.cors.CorsConfiguration();
+    c.setAllowedOrigins(List.of(formActionOrigins(props.spaRedirectUris()).split(" ")));
+    c.setAllowedMethods(List.of("GET", "POST"));
+    c.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+    c.setAllowCredentials(false); // nada de cookie entre origens: a SPA usa só os tokens
+    var source = new org.springframework.web.cors.UrlBasedCorsConfigurationSource();
+    source.registerCorsConfiguration("/**", c);
+    return source;
   }
 
   private static String formActionOrigins(List<String> redirectUris) {
@@ -184,6 +200,8 @@ public class AuthorizationServerConfig {
                             "default-src 'none'; img-src 'self' data:; form-action 'self' "
                                 + formActionOrigins(props.spaRedirectUris())
                                 + "; frame-ancestors 'none'; base-uri 'none'")))
+        // preflight (OPTIONS) do /oauth2/token não casa com o matcher do SAS (só POST): cai aqui
+        .cors(c -> c.configurationSource(spaCors(props)))
         .securityContext(c -> c.securityContextRepository(LoginHandlers.CONTEXTS))
         .addFilterBefore(
             new LoginRateLimitFilter(props.loginAttemptsPerMinute()),

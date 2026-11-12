@@ -34,3 +34,4 @@ tenanthub:
     enabled: ${DEMO_SEED:false}
     password: ${DEMO_PASSWORD:}
     m2m-secret: ${DEMO_M2M_SECRET:}
+    gateway-secret: ${GATEWAY_CLIENT_SECRET:}

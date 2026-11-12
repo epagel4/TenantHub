@@ -1,5 +1,7 @@
 package dev.tenanthub.auth.token;
 
+import dev.tenanthub.auth.apikeys.ApiKeyGrant;
+import dev.tenanthub.auth.apikeys.ApiKeys.ApiKey;
 import dev.tenanthub.auth.config.AuthProperties;
 import dev.tenanthub.auth.tenancy.TenancyRepository;
 import dev.tenanthub.auth.tenancy.TenancyRepository.Membership;
@@ -50,6 +52,20 @@ public class TenantClaimsCustomizer implements OAuth2TokenCustomizer<JwtEncoding
       return;
     }
     var claims = ctx.getClaims();
+
+    if (ApiKeyGrant.TYPE.equals(ctx.getAuthorizationGrantType())) {
+      ApiKey key = ApiKeyGrant.verifiedKey(ctx.getAuthorizationGrant());
+      var tenant =
+          tenancy
+              .findTenant(key.tenantId())
+              .orElseThrow(() -> error(OAuth2ErrorCodes.INVALID_GRANT, "tenant not found"));
+      claims
+          .subject("apikey:" + key.id())
+          .audience(audienceList())
+          .claim("tid", tenant.id().toString())
+          .claim("plan", tenant.plan());
+      return;
+    }
 
     if (AuthorizationGrantType.CLIENT_CREDENTIALS.equals(ctx.getAuthorizationGrantType())) {
       String tenantId =

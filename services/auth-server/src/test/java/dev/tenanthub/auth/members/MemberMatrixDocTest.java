@@ -73,7 +73,10 @@ class MemberMatrixDocTest {
       "`GET /api/members`",
       "`POST /api/members`",
       "`PUT /api/members/{userId}`",
-      "`DELETE /api/members/{userId}`"
+      "`DELETE /api/members/{userId}`",
+      "`GET /api/api-keys`",
+      "`POST /api/api-keys`",
+      "`DELETE /api/api-keys/{id}`"
     };
     for (MemberAction a : MemberAction.values()) {
       sb.append("| `").append(a.name()).append("` | ").append(endpoints[a.ordinal()]).append(" | ");
@@ -83,7 +86,9 @@ class MemberMatrixDocTest {
                   .collect(Collectors.joining(" | ")))
           .append(" |\n");
     }
-    return sb.append("\nIntegrações (client_credentials) não gerenciam membros.\n").toString();
+    return sb.append(
+            "\nIntegrações (client_credentials ou API key) não gerenciam membros nem chaves.\n")
+        .toString();
   }
 
   @Test

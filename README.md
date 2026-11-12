@@ -4,7 +4,8 @@ Plataforma SaaS B2B multi-tenant de gestão de projetos. É um portfólio cujo f
 
 | Serviço | Papel |
 |---|---|
-| `services/auth-server` | Spring Authorization Server: OAuth2/OIDC, JWT RS256 com JWKS rotativo e API de membros |
+| `services/gateway` | Spring Cloud Gateway: única porta da API (`:8000`), rate limit por plano, API keys, saneamento de headers, CORS |
+| `services/auth-server` | Spring Authorization Server: OAuth2/OIDC, JWT RS256 com JWKS rotativo, MFA, membros e API keys |
 | `services/core-service` | Resource server: projetos, tarefas, comentários e anexos, com RBAC + ABAC e isolamento por RLS |
 | `libs/policy` | Motor de políticas ABAC, sem dependências |
 
@@ -14,7 +15,7 @@ Documentação: [modelo de ameaças](docs/threat-model.md) · [fluxos OAuth2](do
 
 ```bash
 docker compose up -d --build --wait
-infra/smoke-auth.sh && infra/smoke-core.sh
+infra/smoke-auth.sh && infra/smoke-core.sh && infra/smoke-gateway.sh
 ./gradlew build   # testes (Testcontainers; Docker precisa estar rodando)
 ```
 
@@ -54,6 +55,9 @@ A tabela é **gerada a partir do código e validada por teste**: o `Authorizatio
 | `MEMBER_ADD` | `POST /api/members` | ✅ | só MEMBER/VIEWER | — | — |
 | `MEMBER_UPDATE_ROLE` | `PUT /api/members/{userId}` | ✅, sem deixar o tenant sem OWNER | só MEMBER/VIEWER | — | — |
 | `MEMBER_REMOVE` | `DELETE /api/members/{userId}` | ✅, sem deixar o tenant sem OWNER | só MEMBER/VIEWER | — | — |
+| `API_KEY_READ` | `GET /api/api-keys` | ✅ | ✅ | — | — |
+| `API_KEY_CREATE` | `POST /api/api-keys` | ✅ | ✅ | — | — |
+| `API_KEY_REVOKE` | `DELETE /api/api-keys/{id}` | ✅ | ✅ | — | — |
 
-Integrações (client_credentials) não gerenciam membros.
+Integrações (client_credentials ou API key) não gerenciam membros nem chaves.
 <!-- authz-matrix:members:end -->

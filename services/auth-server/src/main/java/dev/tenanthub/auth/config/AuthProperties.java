@@ -16,5 +16,6 @@ public record AuthProperties(
 
   public record Keys(Duration rotationInterval, Duration retention, Duration checkInterval) {}
 
-  public record DemoSeed(boolean enabled, String password, String m2mSecret) {}
+  public record DemoSeed(
+      boolean enabled, String password, String m2mSecret, String gatewaySecret) {}
 }

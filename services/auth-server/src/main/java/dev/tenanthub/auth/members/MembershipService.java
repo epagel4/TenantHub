@@ -94,7 +94,7 @@ public class MembershipService {
   }
 
   /** {@code null} se quem age não pertence ao tenant: o motor nega por falta de papel. */
-  private TenantRole role(UUID user, UUID tenant) {
+  public TenantRole role(UUID user, UUID tenant) {
     return jdbc.sql("SELECT role FROM memberships WHERE user_id = ? AND tenant_id = ?")
         .params(user, tenant)
         .query(String.class)
@@ -112,7 +112,7 @@ public class MembershipService {
     return role;
   }
 
-  private static void require(MemberAction action, Change change) {
+  public static void require(MemberAction action, Change change) {
     var decision = MembershipPolicies.decide(action, change);
     if (!decision.permitted()) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, decision.reason());

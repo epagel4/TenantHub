@@ -3,6 +3,8 @@ package dev.tenanthub.auth.config;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
+import dev.tenanthub.auth.apikeys.ApiKeyGrant;
+import dev.tenanthub.auth.apikeys.ApiKeys;
 import dev.tenanthub.auth.crypto.Aead;
 import dev.tenanthub.auth.events.SecurityEvents;
 import dev.tenanthub.auth.keys.SigningKeyStore;
@@ -73,7 +75,9 @@ public class AuthorizationServerConfig {
       OAuth2AuthorizationService authorizations,
       JdbcClient jdbc,
       SecurityEvents events,
-      Clock clock)
+      Clock clock,
+      ApiKeys apiKeys,
+      OAuth2TokenGenerator<?> tokenGenerator)
       throws Exception {
     var as = OAuth2AuthorizationServerConfigurer.authorizationServer();
     http.securityMatcher(as.getEndpointsMatcher())
@@ -84,14 +88,19 @@ public class AuthorizationServerConfig {
                     // reuso de refresh token revoga a família (S-04)
                     .tokenEndpoint(
                         te ->
-                            te.authenticationProviders(
-                                providers ->
-                                    providers.replaceAll(
-                                        p ->
-                                            p instanceof OAuth2RefreshTokenAuthenticationProvider
-                                                ? new RefreshTokenReuseDetector(
-                                                    p, authorizations, jdbc, events, clock)
-                                                : p)))
+                            te.accessTokenRequestConverter(new ApiKeyGrant.Converter())
+                                .authenticationProvider(
+                                    new ApiKeyGrant.Provider(apiKeys, tokenGenerator))
+                                .authenticationProviders(
+                                    providers ->
+                                        providers.replaceAll(
+                                            p ->
+                                                p
+                                                        instanceof
+                                                        OAuth2RefreshTokenAuthenticationProvider
+                                                    ? new RefreshTokenReuseDetector(
+                                                        p, authorizations, jdbc, events, clock)
+                                                    : p)))
                     .clientAuthentication(
                         ca ->
                             ca.authenticationConverter(

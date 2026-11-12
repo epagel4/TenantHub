@@ -1,5 +1,6 @@
 package dev.tenanthub.auth.config;
 
+import dev.tenanthub.auth.apikeys.ApiKeyGrant;
 import dev.tenanthub.auth.token.TenantClaimsCustomizer;
 import java.time.Duration;
 import java.util.UUID;
@@ -58,8 +59,11 @@ class DemoSeeder implements ApplicationRunner {
     if (seed.password() == null
         || seed.password().isBlank()
         || seed.m2mSecret() == null
-        || seed.m2mSecret().isBlank()) {
-      throw new IllegalStateException("demo seed needs DEMO_PASSWORD and DEMO_M2M_SECRET");
+        || seed.m2mSecret().isBlank()
+        || seed.gatewaySecret() == null
+        || seed.gatewaySecret().isBlank()) {
+      throw new IllegalStateException(
+          "demo seed needs DEMO_PASSWORD, DEMO_M2M_SECRET and GATEWAY_CLIENT_SECRET");
     }
     tenant(ACME, "acme", "Acme Corp", "PRO");
     tenant(GLOBEX, "globex", "Globex", "FREE");
@@ -96,6 +100,19 @@ class DemoSeeder implements ApplicationRunner {
                       .refreshTokenTimeToLive(Duration.ofHours(8))
                       .reuseRefreshTokens(false)
                       .build())
+              .build());
+    }
+    if (clients.findByClientId("tenanthub-gateway") == null) {
+      // O gateway troca API keys por access tokens (ADR-0004); nenhum outro grant.
+      clients.save(
+          RegisteredClient.withId(UUID.randomUUID().toString())
+              .clientId("tenanthub-gateway")
+              .clientName("TenantHub gateway")
+              .clientSecret(encoder.encode(seed.gatewaySecret()))
+              .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+              .authorizationGrantType(ApiKeyGrant.TYPE)
+              .tokenSettings(
+                  TokenSettings.builder().accessTokenTimeToLive(Duration.ofMinutes(5)).build())
               .build());
     }
     if (clients.findByClientId("acme-integration") == null) {

@@ -1,0 +1,36 @@
+server:
+  port: 8080
+
+spring:
+  application.name: gateway
+  main.web-application-type: reactive
+  # Confiar na conexão direta é seguro só porque o HeaderSanitizer já removeu todo X-Forwarded-*
+  # vindo do cliente: o filtro do gateway então anexa apenas o IP real do peer.
+  cloud.gateway.server.webflux.trusted-proxies: ".*"
+
+management:
+  endpoints.web.exposure.include: health
+
+tenanthub:
+  issuer: ${ISSUER:http://localhost:9000}
+  jwk-set-uri: ${JWK_SET_URI:http://localhost:9000/oauth2/jwks}
+  token-uri: ${TOKEN_URI:http://localhost:9000/oauth2/token}
+  audience: tenanthub-api
+  core-uri: ${CORE_URI:http://localhost:8080}
+  auth-uri: ${AUTH_URI:http://localhost:9000}
+  gateway-client-id: tenanthub-gateway
+  gateway-client-secret: ${GATEWAY_CLIENT_SECRET:}
+  redis-uri: ${REDIS_URI:redis://localhost:6379}
+  cors-origins: ${CORS_ORIGINS:http://127.0.0.1:5173}
+  max-body-bytes: 65536
+  # Requisições por minuto por tenant, conforme o claim "plan" do token. Plano desconhecido = FREE.
+  plans:
+    FREE: ${PLAN_FREE_PER_MINUTE:60}
+    PRO: ${PLAN_PRO_PER_MINUTE:600}
+    ENTERPRISE: ${PLAN_ENTERPRISE_PER_MINUTE:6000}
+  # Por IP, antes de qualquer autenticação: limita tokens/API keys inválidos (D-03).
+  per-ip-per-minute: 600
+  # Revogar uma API key vale em no máximo este tempo (S-05).
+  api-key-cache-ttl: PT60S
+  # Acima disto o Redis é considerado fora: o limite passa a ser local por instância (Q2).
+  redis-timeout: PT0.2S

@@ -2,6 +2,8 @@ name: tenanthub
 
 # Valores padrão abaixo são SÓ para desenvolvimento local; sobrescreva via .env.
 # Apenas auth-server (e, nas próximas fases, o gateway) publicam porta no host (premissa P2).
+x-gateway-secret: &gateway-secret ${GATEWAY_CLIENT_SECRET:-tenanthub-gateway-dev-secret}
+
 x-dev-secrets: &dev-secrets
   DB_USER: tenanthub
   DB_PASSWORD: ${POSTGRES_PASSWORD:-tenanthub-dev}
@@ -38,6 +40,7 @@ services:
       DEMO_M2M_SECRET: ${DEMO_M2M_SECRET:-acme-integration-dev-secret}
       # dev: smoke tests fazem vários logins seguidos do mesmo IP; o padrão de produção é 10/min
       LOGIN_ATTEMPTS_PER_MINUTE: "30"
+      GATEWAY_CLIENT_SECRET: *gateway-secret
     ports:
       - "9000:9000"
     healthcheck:
@@ -85,9 +88,46 @@ services:
       # iss é o endereço público; as chaves vêm pela rede interna
       ISSUER: http://localhost:9000
       JWK_SET_URI: http://auth-server:9000/oauth2/jwks
-    # sem "ports": só acessível pela rede do compose (P2). O gateway entra na Fase 7.
+    # sem "ports": só acessível pela rede do compose, pelo gateway (P2)
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q UP"]
+      interval: 5s
+      retries: 30
+
+  # Estado do rate limit compartilhado entre instâncias do gateway. Sem porta no host.
+  redis:
+    image: redis:7.4.12-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  gateway:
+    build:
+      context: .
+      dockerfile: services/gateway/Dockerfile
+    depends_on:
+      redis:
+        condition: service_healthy
+      auth-server:
+        condition: service_healthy
+      core-service:
+        condition: service_healthy
+    environment:
+      ISSUER: http://localhost:9000
+      JWK_SET_URI: http://auth-server:9000/oauth2/jwks
+      TOKEN_URI: http://auth-server:9000/oauth2/token
+      CORE_URI: http://core-service:8080
+      AUTH_URI: http://auth-server:9000
+      GATEWAY_CLIENT_SECRET: *gateway-secret
+      REDIS_URI: redis://redis:6379
+      CORS_ORIGINS: http://127.0.0.1:5173
+    # Porta pública da API (P2). Para escalar: docker compose up --scale gateway=3 sem "ports" fixo.
+    ports:
+      - "8000:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q UP"]
       interval: 5s
       retries: 30
 

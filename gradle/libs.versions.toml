@@ -4,6 +4,7 @@ spotless = "8.10.4"
 bouncycastle = "1.80"
 awssdk = "2.57.0"
 bucket4j = "8.21.0"
+spring-cloud = "2025.0.3"
 
 [libraries]
 spring-boot-gradle-plugin = { module = "org.springframework.boot:spring-boot-gradle-plugin", version.ref = "spring-boot" }
@@ -13,3 +14,5 @@ bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycast
 aws-bom = { module = "software.amazon.awssdk:bom", version.ref = "awssdk" }
 aws-s3 = { module = "software.amazon.awssdk:s3" }
 bucket4j-core = { module = "com.bucket4j:bucket4j_jdk17-core", version.ref = "bucket4j" }
+bucket4j-lettuce = { module = "com.bucket4j:bucket4j_jdk17-lettuce", version.ref = "bucket4j" }
+spring-cloud-bom = { module = "org.springframework.cloud:spring-cloud-dependencies", version.ref = "spring-cloud" }

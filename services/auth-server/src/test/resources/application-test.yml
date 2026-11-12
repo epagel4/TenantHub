@@ -6,3 +6,4 @@ tenanthub:
     enabled: true
     password: correct-horse-battery
     m2m-secret: m2m-test-secret
+    gateway-secret: gw-test-secret
